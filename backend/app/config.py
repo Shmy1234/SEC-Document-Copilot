@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     OPENAI_FALLBACK_MODEL: str | None = None
     OPENAI_EMBEDDING_MODEL: str = "text-embedding-3-small"
     OPENAI_EMBEDDING_DIMENSIONS: int = 1536
+    # Adds an OpenAI moderation call to every turn's input guard (fails open).
+    GUARDRAILS_MODERATION: bool = False
     ALLOWED_ORIGINS: str = "http://localhost:5173"
     # LangSmith reads these from os.environ itself; they are mirrored here and the
     # tracer is built explicitly from them so .env values are honoured.
