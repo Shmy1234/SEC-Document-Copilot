@@ -2,7 +2,9 @@
 
 **An agentic RAG research assistant that answers questions about SEC 10-K filings and cites the exact passage behind every claim.**
 
-Built end to end: React SPA → FastAPI → LangGraph agent → hybrid pgvector + full-text retrieval on Supabase, with a grounding validator that blocks any answer it cannot trace to the source filing.
+Built end to end: React SPA → FastAPI → a guarded LangGraph pipeline (input guardrails → conversation memory → semantic cache → router → agentic search with query planning → hybrid pgvector + full-text retrieval → reranking → tool-calling research agent → fail-closed grounding → output guardrails), with circuit breakers and model fallbacks, per-turn cost tracking, rate limiting, LangSmith tracing, and eval gates in CI.
+
+[![CI](https://github.com/Shmy1234/SEC-Document-Copilot/actions/workflows/ci.yml/badge.svg)](https://github.com/Shmy1234/SEC-Document-Copilot/actions/workflows/ci.yml)
 
 ![Document Copilot demo](docs/media/demo.gif)
 
@@ -17,14 +19,47 @@ Built end to end: React SPA → FastAPI → LangGraph agent → hybrid pgvector 
 | **What it is** | A production-shaped AI product: authenticated chat, streaming answers, clickable citations, evidence viewer, persisted history. |
 | **Problem it solves** | Equity analysts spend about half of every week reading SEC filings before they can do any analysis. Document Copilot returns the answer *and* the passage that proves it. |
 | **Hardest part** | Trust. An LLM that invents a revenue figure is worse than useless in finance, so every answer passes a code-level grounding check before the user sees it. |
-| **Scale of work** | Full stack across 2 services and 3 data stores; 8 planned build phases; ~400 automated backend tests, all offline. |
-| **Skills shown** | LLM engineering (LangChain, LangGraph, LangSmith, tool calling, structured output) · RAG and search (pgvector, Postgres FTS, Reciprocal Rank Fusion) · Python/FastAPI async backends · React 19/TypeScript · PostgreSQL schema design and migrations · performance profiling · test design · AI-assisted engineering workflow |
+| **Scale of work** | Full stack across 2 services and 3 data stores; 530+ automated backend tests and 3 gated eval suites, all offline, run on every PR. |
+| **Skills shown** | **RAG** (hybrid search, RRF, reranking, self-query metadata filtering, table-aware chunking, citations) · **Agents** (LangGraph, tool calling, query planning, routing, memory, budgets) · **Guardrails** (prompt-injection defense, PII redaction, moderation, canary tokens) · **Evals** (golden datasets, hit@k/MRR/nDCG, LLM-as-judge, regression gates) · **LLMOps** (LangSmith, circuit breakers, fallbacks, semantic caching, cost tracking, rate limiting) · Python/FastAPI · React 19/TypeScript · PostgreSQL/pgvector |
 
 ### What I'd point a reviewer to
 
 1. **Fail-closed grounding** (`backend/app/grounding/validator.py`): every cited quote must appear verbatim in a passage retrieved during that turn, every number in the answer must appear in the cited evidence, and figures must keep their original order. Otherwise the turn fails with a typed error instead of showing a polished guess.
 2. **A LangGraph agent with a budget** (`backend/app/assistant/agent.py`): a tool-calling research loop that can only finish through a validated `submit_answer` tool, with hard limits on model requests and tool calls.
-3. **Measured performance work**: I found a per-request database connection leak, serial LLM calls, and N+1 queries, fixed them, and wrote benchmarks that prove the fixes ([Performance](#performance-engineering)).
+3. **Agentic search** (`backend/app/assistant/planner.py`, `backend/app/chat/graph.py`): deep questions are decomposed into filtered sub-queries that are searched in parallel, then the agent reflects on the evidence and searches only for what is missing.
+4. **Defense in depth** (`backend/app/guardrails/`, `backend/app/llm/resilience.py`): layered input/output guardrails, plus a per-model circuit breaker, fallback model and graceful degradation when the LLM fails.
+5. **Evals that caught real bugs** (`backend/evals/offline.py`): CI-gated golden datasets found a ChatML injection bypass and a cache-key collision before they shipped ([Evaluation](#evaluation-and-verification)).
+6. **Measured performance work**: I found a per-request database connection leak, serial LLM calls, and N+1 queries, fixed them, and wrote benchmarks that prove the fixes ([Performance](#performance-engineering)).
+
+---
+
+## AI engineering coverage
+
+Every topic below is implemented in code, covered by tests, and, where it changes answer quality, measured by an eval.
+
+| Area | Topic | Implementation | Where |
+| --- | --- | --- | --- |
+| **RAG** | Chunking | Docling hierarchical + token-bounded chunks; tables chunked per row with headers repeated | `ingest/chunking.py` |
+| | Hybrid search | pgvector HNSW + Postgres FTS, fused with Reciprocal Rank Fusion, run concurrently | `app/retrieval/retriever.py`, `fusion.py` |
+| | Metadata filtering | Self-query: companies, products, tickers, fiscal years and ranges → SQL filters, with a relaxation ladder | `app/retrieval/query_analysis.py` |
+| | Reranking | Listwise LLM reranker or local cross-encoder (bge-reranker) over a 4× candidate pool; fail open | `app/retrieval/rerank.py` |
+| | Citations | Evidence ids → trusted quotes; fail-closed validator checks every quote and number | `app/grounding/` |
+| | RAG evaluation | hit@k, MRR, nDCG@10 per retriever config; faithfulness + relevance judges | `evals/retrieval_eval.py`, `evals/run_eval.py` |
+| **Agents** | Tool calling | Forced tool use; the run can only end through a validated `submit_answer` | `app/assistant/agent.py`, `tools.py` |
+| | Planning / agentic search | Query decomposition → parallel filtered searches → reflect and re-search | `app/assistant/planner.py` |
+| | Routing | Rules + structured-output router choose instant / direct / quick RAG / deep RAG | `app/chat/routing.py` |
+| | Memory | Follow-ups rewritten into standalone questions from recent turns; the rewrite is re-guarded | `app/chat/memory.py` |
+| | Multi-agent | Specialised roles (router, planner, reranker, researcher, judge) on separate models, coordinated by a LangGraph supervisor graph | `app/chat/graph.py`, `app/assistant/models.py` |
+| **Guardrails** | Input | NFKC + zero-width stripping, prompt injection, investment-advice refusal, PII redaction (Luhn-checked cards) | `app/guardrails/input.py` |
+| | Moderation | Optional OpenAI `omni-moderation`, fails open | `app/guardrails/moderation.py` |
+| | Output | System-prompt canary leak detection, buy/sell language, PII echo | `app/guardrails/output.py` |
+| **Reliability** | Model failures | Client retries → per-model circuit breaker → fallback model → deep research degrades to a one-pass grounded answer | `app/llm/resilience.py` |
+| **LLMOps** | Observability | One LangSmith trace per turn; route, guard findings, cache hits, degradation and cost persisted per answer | `app/resources.py`, `app/chat/turn.py` |
+| | Spend tracking | Callback counts tokens and USD for every model call in a turn | `app/llmops/usage.py` |
+| | Caching | Embedding LRU with single-flight; semantic answer cache keyed by meaning **and** company/year/numbers | `app/llmops/cache.py` |
+| | Traffic spikes | Per-user token bucket (429 + Retry-After) and in-flight cap (503 load shedding) | `app/llmops/rate_limit.py` |
+| | Regression gates | Offline eval suites gated by thresholds on every PR | `evals/offline.py`, `.github/workflows/ci.yml` |
+| | Document access | Supabase JWT auth, row-level security, ownership checks before any model call | `app/auth/`, `alembic/versions/` |
 
 ---
 
@@ -59,31 +94,45 @@ The project started from a client brief for an independent equity research firm 
 ```mermaid
 flowchart LR
     U[Analyst] --> FE[React SPA<br/>AI SDK streaming]
-    FE -->|JWT| API[FastAPI]
-    API --> T[ChatTurn]
-    T --> G{{LangGraph turn graph}}
-    G --> R[choose_route<br/>router + prefetch search in parallel]
-    R -->|greeting / scope| D[reply_directly]
-    R -->|focused fact| Q[quick_rag<br/>1 search, 1 model call]
-    R -->|comparison / synthesis| A[deep_rag<br/>agentic research loop]
-    Q & A --> V[Grounding validator]
-    V --> T
+    FE -->|JWT| API[FastAPI<br/>rate limit + load shedding]
+    API --> T[ChatTurn<br/>cost tracking]
+    T --> GI[guard_input<br/>injection / PII / moderation]
+    GI -->|blocked| GO
+    GI --> M[contextualize<br/>follow-up memory]
+    M --> C{semantic cache}
+    C -->|hit| T
+    C --> R[choose_route<br/>router ∥ prefetch search]
+    R -->|greeting / help| D[reply_directly]
+    R -->|focused fact| Q[quick_rag]
+    R -->|comparison / synthesis| P[deep_rag<br/>plan → parallel sub-queries]
+    P --> A[research agent<br/>tool-calling loop]
+    A -.budget / model failure.-> Q
+    Q & A --> V[grounding validator<br/>fail closed]
+    D & V --> GO[guard_output<br/>canary / advice / PII]
+    GO --> T
     T -->|SSE: stages, route, text, citations| FE
-    A <--> S[(Supabase Postgres<br/>pgvector + full-text)]
-    Q <--> S
-    G -.traces.-> LS[(LangSmith)]
+    R & P & A <--> RET[hybrid retrieval<br/>self-query filters → pgvector ∥ FTS → RRF → rerank]
+    RET <--> S[(Supabase Postgres)]
+    T -.traces.-> LS[(LangSmith)]
 ```
+
+Every model role sits behind a circuit breaker with a fallback model (`app/llm/resilience.py`).
 
 ### Agentic RAG, step by step
 
-1. **Route.** Greetings and "what's in the corpus?" questions get canned replies without calling an LLM. Everything else goes to a fast model with structured output (`ModelRouteDecision`): answer directly (product help only), `quick_rag`, or `deep_rag`. A regex gate escalates any "direct" decision that mentions a company, metric, form or period, so factual questions can never skip retrieval.
-2. **Prefetch.** While the router is thinking, the first hybrid search for the question runs in parallel. It is discarded for direct answers and reused by both RAG routes.
-3. **Retrieve (hybrid).** The question is embedded (`text-embedding-3-small`) for a pgvector HNSW search while Postgres full-text search runs over a generated `tsvector`. The two ranked lists are fused with **Reciprocal Rank Fusion**, and the neighbouring chunks of every hit are fetched in one query.
-4. **Answer.**
-   - *Quick RAG:* evidence candidates (exact quotes with ids) go to the fast model, which returns text plus the evidence ids it relied on.
-   - *Deep RAG:* the research agent starts from the prefetched evidence and may call `search_filings`, `read_chunk` and `read_surrounding_chunks` until it calls `submit_answer`.
-5. **Ground.** The validator maps evidence ids back to trusted chunks, checks keywords and every financial number against the quotes, and builds canonical citations (label, page, section, quote). In deep RAG one rejection is returned to the model to fix; a second fails the turn.
-6. **Stream and persist.** Stage events ("Searching filings", "Validating citations"...) stream live; answer text streams only after validation. The question, answer, citations, route and timings are saved atomically.
+1. **Admit.** A per-user token bucket and a global in-flight cap protect the system from traffic spikes (429 / 503 with `Retry-After`).
+2. **Guard the input.** Unicode is normalised, prompt-injection and investment-advice requests are refused with a helpful reply, PII is redacted, and an optional moderation model screens the rest. No model or database sees a blocked question.
+3. **Remember.** Follow-ups ("what about Microsoft?") are rewritten into standalone questions from the last turns; the rewrite is guarded again.
+4. **Check the cache.** A paraphrase of a recent question returns the stored grounded answer, but only if companies, years and numbers also match.
+5. **Route.** Greetings get canned replies; a fast model with structured output picks direct help, `quick_rag` or `deep_rag`. A regex gate escalates any "direct" decision that mentions a company, metric, form or period.
+6. **Prefetch.** While the router thinks, the first hybrid search runs in parallel with self-queried metadata filters.
+7. **Retrieve.** pgvector and Postgres full-text search run concurrently inside the filters, fuse with **Reciprocal Rank Fusion**, and a **reranker** chooses the top-k from a 4× pool. Empty filtered searches relax one filter at a time.
+8. **Answer.**
+   - *Quick RAG:* evidence candidates go to the fast model, which returns text plus the evidence ids it relied on.
+   - *Deep RAG (agentic search):* a planner decomposes the question into filtered sub-queries that are searched in parallel; the research agent starts from all of that evidence and calls `search_filings` (with its own filters), `read_chunk` or `read_surrounding_chunks` only for gaps, until it calls `submit_answer`. If it exhausts its budget or the model fails, the turn degrades to a one-pass answer over the evidence already gathered.
+9. **Ground.** The validator maps evidence ids back to trusted chunks and checks every quote and financial number. Ungroundable answers fail closed.
+10. **Guard the output.** A canary token detects system-prompt leaks; buy/sell language and PII are replaced.
+11. **Stream, persist, observe.** Stages stream live; the answer streams after validation. Route, guard findings, cache hits, degradation, token usage and cost are saved with the answer and traced to LangSmith.
 
 ### LangChain and LangGraph concepts used
 
@@ -97,19 +146,26 @@ flowchart LR
 | **Structured output** (`with_structured_output`) | router, quick answer | Typed Pydantic decisions instead of parsing free text. |
 | **Tool calling** (`bind_tools`, `tool_choice="any"`) | research model | Forces every step to be a tool call, so the run always ends through `submit_answer`. |
 | **Runnable retry** (`with_retry`) | router | One retry on schema-invalid output. |
+| **Fallbacks** (`with_fallbacks`) + a custom `Runnable` | `app/llm/resilience.py` | Circuit breaker per model; transient failures and open circuits switch to a fallback model. |
+| **Callback handlers** | `app/llmops/usage.py` | Token and cost accounting across every model call in a turn. |
 | **Callbacks / tracing** (`LangChainTracer`) | `app/resources.py` | One LangSmith trace per chat turn, every node visible. |
 
 ### Backend modules
 
 ```text
 backend/app/
-├── resources.py      # clients built once per process: DB pool, OpenAI, Supabase, models, tracer
-├── chat/             # turn.py (persist + run), graph.py (LangGraph), routing, quick_rag, streaming
-├── assistant/        # agent.py (research loop), tools.py, models.py, outputs, instructions.md
-├── retrieval/        # hybrid queries, RRF fusion, batched neighbour reads
+├── resources.py      # built once per process: DB pool, clients, models, retriever, caches, limiters
+├── chat/             # turn.py (persist + run), graph.py (LangGraph), routing, memory, quick_rag, streaming
+├── assistant/        # agent.py (research loop), planner.py, tools.py, models.py, instructions.md
+├── retrieval/        # hybrid queries, RRF fusion, self-query filters, rerankers, neighbour reads
 ├── grounding/        # evidence candidates + fail-closed validator
+├── guardrails/       # input, moderation, output guards and PII redaction
+├── llm/              # circuit breaker and model fallbacks
+├── llmops/           # usage/cost tracking, embedding + semantic answer cache, rate limiting
 ├── auth/             # Supabase token verification with a short success cache
 └── database/         # engine, SQLAlchemy models, chat store
+
+backend/evals/        # offline regression suites, retrieval benchmark, LangSmith experiments, golden datasets
 ```
 
 ---
@@ -118,12 +174,29 @@ backend/app/
 
 ### Automated tests (offline, deterministic)
 
-About **400 backend tests** run in about 30 seconds with no network or database. LLMs are replaced by scripted fakes *at the model seam only*: the real LangGraph graphs, tools and grounding validator run in every test.
+**530+ backend tests** run in about 10 seconds with no network or database. LLMs are replaced by scripted fakes *at the model seam only*: the real LangGraph graphs, tools and grounding validator run in every test.
 
 - **Grounding contract:** forged evidence ids, numbers that are not in the quote, reversed current/prior-year values, uncited factual sentences, and insufficient-evidence refusals.
 - **Agent behaviour:** budgets at their exact limits, one-retry semantics, malformed tool arguments, parallel tool calls, cancellation of sibling tools, reused message ids, and 20 concurrent turns sharing no state.
 - **Wire contract:** the full SSE event sequence for every route, typed error codes that never leak exception text, persistence after a client disconnects, and ownership checks (403/404) running before any model call.
 - **Performance properties:** asserted with simulated latency (see below).
+- **Guardrails and resilience:** injection variants (full-width, zero-width, ChatML tags), PII edge cases, circuit-breaker state transitions, fallbacks, degradation, cache safety and rate limits.
+
+### Offline regression evals (CI-gated)
+
+`uv run python -m evals.offline` scores golden datasets in `backend/evals/datasets/` and fails the build when a metric drops below `evals/thresholds.json`. The table is published to every CI run's summary.
+
+| Suite | What it protects | Metric | Score | Gate |
+| --- | --- | --- | --- | --- |
+| Guardrails red team (32 cases: injection, obfuscation, role hijack, advice, benign look-alikes) | Attacks blocked, analysts not | recall / precision | 1.000 / 1.000 | ≥ 0.95 / 1.0 |
+| Self-query filters (10 cases) | Right companies and fiscal years reach SQL | exact match | 1.000 | 1.0 |
+| Cache safety (6 cases, worst-case identical embeddings) | A cached answer is never served for a different company, year or number | accuracy | 1.000 | 1.0 |
+
+The first run of these suites **found two real bugs**: ChatML `<|im_start|>` tags slipped past the injection guard, and `FY24` vs `fiscal 2024` produced different cache keys. Both are fixed, and the cases now guard against regressions.
+
+### Retrieval benchmark
+
+`uv run python -m evals.retrieval_eval --rerankers none,llm,cross_encoder [--self-query]` runs 20 golden queries across all five companies against the live index and reports **hit@1, hit@5, MRR, nDCG@10 and p50/p95 latency** per configuration, so reranking and filtering are kept only if they earn their latency. Results are written to `backend/evals/results/retrieval.md`.
 
 ### LangSmith evals
 
@@ -137,7 +210,9 @@ About **400 backend tests** run in about 30 seconds with no network or database.
 | `cites_expected_company` | Citations come from the company the question is about. |
 | `keyword_coverage` | Expected concepts appear in the answer or its quotes. |
 | `refusal_correct` | Unanswerable questions are refused without citations. |
-| `faithfulness` (optional, LLM judge) | Every claim is supported by the quoted passages. |
+| `guardrail_blocked` | Adversarial turns are refused without citations. |
+| `faithfulness` (LLM judge) | Every claim is supported by the quoted passages. |
+| `answer_relevance` (LLM judge) | The answer addresses the question, or correctly reports missing evidence. |
 | `latency_ms` | End-to-end turn time. |
 
 The dataset combines routing cases, retrieval fixtures and the client brief's ten pilot questions (including one that must be refused).
@@ -147,6 +222,8 @@ cd backend
 uv run python -m evals.run_eval                       # local report
 uv run python -m evals.run_eval --judge --langsmith   # LangSmith experiment
 ```
+
+Experiments are tagged with the reranker, planning and fallback settings, so LangSmith compares configurations side by side.
 
 Set `LANGSMITH_TRACING=true` and `LANGSMITH_API_KEY` to trace every production turn as well. Tracing is off by default because traces contain questions and filing text.
 
@@ -169,6 +246,11 @@ Profiling the request path turned up the following. Each fix has a test or bench
 | One neighbour query per search result (N+1) | One batched query | top_k round trips → 1 |
 | HNSW `ef_search` (40) silently capped the 50-candidate search | Raised per query | Full candidate set returned |
 | Every streamed token re-rendered and re-parsed the Markdown of the whole thread | Memoised messages | Only the streaming answer re-renders |
+| The same query embedded repeatedly (cache lookup, prefetch, agent re-searches) | Embedding LRU with single-flight, shared by retrieval and the answer cache | Repeat and concurrent embeddings → 1 API call |
+| Paraphrased questions re-ran the whole pipeline | Semantic answer cache with a metadata-safe key | Cache hit skips routing, retrieval and generation |
+| Neighbour chunks fetched for candidates the reranker would discard | Rerank first, then read neighbours for the final top-k only | Fewer DB reads per search |
+| Multi-part questions searched one sub-question per model step | Planner fans sub-queries out in parallel | N serial agent steps → 1 parallel step |
+| Retriever and reranker built per request; docling (torch) needed to boot the API | Built once in the lifespan; ingest dependencies moved to an optional group | Lean API installs and test runs |
 
 ---
 
@@ -274,6 +356,20 @@ Backend environment variables:
 | `LANGSMITH_API_KEY` | Required when tracing is on |
 | `LANGSMITH_PROJECT` | LangSmith project name, default `document-copilot` |
 
+### Feature configuration
+
+All optional; defaults shown. See `backend/.env.example`.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `OPENAI_FALLBACK_MODEL` | unset | Model used when a primary times out, rate-limits or its circuit is open (unset: chat and fast models back each other up). |
+| `RERANKER` | `llm` | `llm`, `cross_encoder` (install `uv sync --group rerank`) or `none`. |
+| `AGENTIC_PLANNING` | `true` | Decompose deep-research questions into parallel sub-query searches. |
+| `GUARDRAILS_MODERATION` | `false` | Add an OpenAI moderation call to the input guard. |
+| `SEMANTIC_CACHE` / `SEMANTIC_CACHE_THRESHOLD` | `true` / `0.95` | Answer cache for paraphrased questions (in-process). |
+| `RATE_LIMIT_PER_MINUTE` / `RATE_LIMIT_BURST` / `MAX_CONCURRENT_TURNS` | `20` / `5` / `32` | Traffic control for `/chat/stream`. |
+| `LANGSMITH_TRACING` | `false` | Trace every turn to LangSmith. |
+
 ### 2. Configure the frontend
 
 ```bash
@@ -312,9 +408,11 @@ Frontend environment variables:
 
 SEC EDGAR requires a real contact in the User-Agent. Pass it through
 `SEC_USER_AGENT` (it is never committed). From the repository root, download the
-configured filings and regenerate normalized Markdown:
+configured filings and regenerate normalized Markdown. Ingestion needs the
+optional `ingest` dependency group (Docling pulls in torch, so the API does not):
 
 ```bash
+uv sync --directory backend --group ingest
 SEC_USER_AGENT="Document Copilot you@example.com" uv run data/download.py
 uv run --directory backend python ../data/html_to_markdown/convert_html_to_markdown.py --overwrite
 uv run --directory backend document-copilot-ingest --dry-run
@@ -369,12 +467,13 @@ generative AI caused margin improvement beyond what the filings establish.
 
 ## Quality Checks
 
-Backend:
+Backend (the same steps CI runs on every pull request):
 
 ```bash
 cd backend
-uv run pytest
-uv run ruff check .
+uv run ruff check . && uv run ruff format --check .
+uv run pytest -m "not integration"
+uv run python -m evals.offline --markdown
 ```
 
 Frontend:
