@@ -220,7 +220,7 @@ async def offline_app(models: Models, retriever: Retriever, store: Store):
     factory.side_effect = AssertionError("the fake retriever must not open a DB session")
 
     def build_retriever(*, session_factory, embedder, reranker=None):
-        adapters.append((session_factory, embedder._client))
+        adapters.append((session_factory, getattr(embedder, "_inner", embedder)._client))
         return retriever
 
     state = app.state._state.copy()
@@ -235,6 +235,8 @@ async def offline_app(models: Models, retriever: Retriever, store: Store):
                 "create_service_role_client": supabase,
                 "build_chat_models": models.models,
                 "build_tracer": None,
+                # Benchmarks fire bursts from one user; per-user limits would 429 them.
+                "TokenBucketLimiter": None,
             }.items():
                 builders[name] = stack.enter_context(
                     patch(f"app.resources.{name}", return_value=result)

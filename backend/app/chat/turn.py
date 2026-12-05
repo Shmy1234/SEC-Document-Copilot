@@ -17,6 +17,7 @@ from app.assistant.outputs import GroundedAnswer
 from app.chat.graph import TurnContext, turn_graph
 from app.chat.routing import ChatRoute
 from app.chat.stages import Stage, error_code_for
+from app.llmops.usage import UsageTracker
 
 logger = structlog.get_logger(__name__)
 
@@ -76,6 +77,7 @@ class ChatTurn:
         *,
         thread_id: UUID,
         question: str,
+        history: list[tuple[str, str]] | None = None,
     ) -> AsyncIterator[TurnEvent]:
         await self._store.append_message(thread_id, "user", question, {"phase": 8})
 
@@ -85,11 +87,12 @@ class ChatTurn:
             routed_at = started
             answer: GroundedAnswer | None = None
             observed: dict[str, object] = {}
+            tracker = UsageTracker()
             async for part in turn_graph.astream(
-                {"question": question},
+                {"question": question, "history": history or []},
                 context=self._context,
                 config={
-                    "callbacks": self._callbacks,
+                    "callbacks": [*self._callbacks, tracker],
                     "run_name": "chat_turn",
                     "metadata": {"thread_id": str(thread_id)},
                 },
@@ -114,6 +117,10 @@ class ChatTurn:
                         observed["guardrails"] = update["guard_findings"]
                     if update.get("degraded"):
                         observed["degraded"] = True
+                    if update.get("standalone_question"):
+                        observed["standalone_question"] = update["standalone_question"]
+                    if update.get("cache_hit"):
+                        observed["cache_hit"] = True
             finished = self._clock()
             if answer is None or route is None:
                 raise RuntimeError("turn graph finished without an answer")
@@ -125,6 +132,9 @@ class ChatTurn:
 
             routing_ms = _elapsed_ms(started, routed_at)
             execution_ms = _elapsed_ms(routed_at, finished)
+            usage = tracker.usage.summary()
+            if usage["llm_calls"]:
+                observed["usage"] = usage
             citations = [citation.model_dump(mode="json") for citation in answer.citations]
             yield StageEvent("saving")
             await self._store.append_grounded_answer(
@@ -152,6 +162,8 @@ class ChatTurn:
             route=route,
             routing_ms=routing_ms,
             execution_ms=execution_ms,
+            cost_usd=usage["cost_usd"],
+            llm_calls=usage["llm_calls"],
         )
         if route != "instant":
             yield AnswerEvent(answer)

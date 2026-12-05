@@ -21,6 +21,8 @@ from app.config import Settings
 from app.database.engine import create_database_engine, create_session_factory
 from app.database.supabase import create_service_role_client
 from app.guardrails import Moderator, OpenAIModerator
+from app.llmops.cache import CachedQueryEmbedder, SemanticAnswerCache
+from app.llmops.rate_limit import ConcurrencyLimiter, TokenBucketLimiter
 from app.retrieval.embeddings import OpenAIQueryEmbedder
 from app.retrieval.rerank import CrossEncoderReranker, LLMReranker, Reranker
 from app.retrieval.retriever import DocumentRetriever
@@ -38,6 +40,9 @@ class Resources:
     http: httpx.AsyncClient | None = None
     moderator: Moderator | None = None
     retriever: DocumentRetriever | None = None
+    answer_cache: SemanticAnswerCache | None = None
+    rate_limiter: TokenBucketLimiter | None = None
+    turn_slots: ConcurrencyLimiter | None = None
 
     @property
     def callbacks(self) -> list[LangChainTracer]:
@@ -59,6 +64,9 @@ def build_resources(settings: Settings) -> Resources:
     http = httpx.AsyncClient(timeout=5.0)
     openai = AsyncOpenAI(api_key=settings.OPENAI_API_KEY)
     session_factory = create_session_factory(engine)
+    # One embedding cache shared by retrieval and the answer cache: the cache
+    # lookup's embedding is reused by the search that follows a miss.
+    embedder = CachedQueryEmbedder(OpenAIQueryEmbedder(openai))
     models = build_chat_models(settings)
     if not settings.AGENTIC_PLANNING:
         models = replace(models, planner=None)
@@ -76,9 +84,22 @@ def build_resources(settings: Settings) -> Resources:
         ),
         models=models,
         tracer=build_tracer(settings),
+        rate_limiter=TokenBucketLimiter(
+            per_minute=settings.RATE_LIMIT_PER_MINUTE, burst=settings.RATE_LIMIT_BURST
+        ),
+        turn_slots=ConcurrencyLimiter(settings.MAX_CONCURRENT_TURNS),
+        answer_cache=(
+            SemanticAnswerCache(
+                embedder,
+                threshold=settings.SEMANTIC_CACHE_THRESHOLD,
+                ttl_seconds=settings.SEMANTIC_CACHE_TTL_SECONDS,
+            )
+            if settings.SEMANTIC_CACHE
+            else None
+        ),
         retriever=DocumentRetriever(
             session_factory=session_factory,
-            embedder=OpenAIQueryEmbedder(openai),
+            embedder=embedder,
             reranker=build_reranker(settings, models),
         ),
     )

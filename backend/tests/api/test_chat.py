@@ -3,7 +3,7 @@ from types import SimpleNamespace
 from uuid import UUID, uuid4
 
 import pytest
-from fastapi import status
+from fastapi import HTTPException, status
 from httpx import ASGITransport, AsyncClient
 from langchain_core.messages import AIMessage
 
@@ -123,7 +123,7 @@ def use_models(route: ModelRouteDecision | None, *, quick=(), research=None) -> 
         quick_answer=Scripted(*quick),
         research=research or Scripted(),
     )
-    resources = SimpleNamespace(models=models, callbacks=[], moderator=None)
+    resources = SimpleNamespace(models=models, callbacks=[], moderator=None, answer_cache=None)
     app.dependency_overrides[get_resources] = lambda: resources
     return models
 
@@ -431,3 +431,88 @@ async def test_citation_source_normalizes_neighbor_chunk_ids(user):
     assert response.json()["kind"] == "table"
     assert response.json()["table_title"] == "Net Sales"
     assert response.json()["table_units"] == "USD millions"
+
+
+async def _post_twice(user, store, **limits):
+    from app.llmops.rate_limit import ConcurrencyLimiter, TokenBucketLimiter
+
+    async def override_user():
+        return user
+
+    app.dependency_overrides[get_current_user] = override_user
+    app.dependency_overrides[get_chat_store] = lambda: store
+    app.dependency_overrides[get_document_retriever] = lambda: FakeRetriever()
+    decision = ModelRouteDecision(route="direct", answer="Ask me about a filing.")
+    models = ChatModels(
+        route=Scripted(decision, decision),
+        quick_answer=Scripted(),
+        research=Scripted(),
+    )
+    resources = SimpleNamespace(
+        models=models,
+        callbacks=[],
+        moderator=None,
+        answer_cache=None,
+        rate_limiter=TokenBucketLimiter(**limits["rate"]) if "rate" in limits else None,
+        turn_slots=ConcurrencyLimiter(limits["slots"]) if "slots" in limits else None,
+    )
+    app.dependency_overrides[get_resources] = lambda: resources
+    await store.create_thread(user.id, "t")
+    body = {
+        "threadId": str(store.thread_id),
+        "messages": [{"role": "user", "content": "What can you do?"}],
+    }
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        responses = [await client.post("/chat/stream", json=body) for _ in range(2)]
+    return responses, resources
+
+
+@pytest.mark.anyio
+async def test_stream_rate_limits_a_user_with_retry_after(user, store):
+    (first, second), _ = await _post_twice(user, store, rate={"per_minute": 1, "burst": 1})
+    assert first.status_code == status.HTTP_200_OK
+    assert second.status_code == status.HTTP_429_TOO_MANY_REQUESTS
+    assert int(second.headers["retry-after"]) > 0
+
+
+@pytest.mark.anyio
+async def test_stream_releases_its_slot_when_the_turn_finishes(user, store):
+    responses, resources = await _post_twice(user, store, slots=1)
+    assert [r.status_code for r in responses] == [200, 200]
+    assert resources.turn_slots.in_flight == 0
+
+
+@pytest.mark.anyio
+async def test_stream_sheds_load_at_capacity(user, store):
+    from app.api.chat import admit_turn
+    from app.llmops.rate_limit import ConcurrencyLimiter
+
+    resources = SimpleNamespace(rate_limiter=None, turn_slots=ConcurrencyLimiter(1))
+    release = admit_turn(resources, user.id)
+    with pytest.raises(HTTPException) as busy:
+        admit_turn(resources, user.id)
+    assert busy.value.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
+    release()
+    release()  # idempotent
+    assert resources.turn_slots.in_flight == 0
+
+
+def test_conversation_history_excludes_the_latest_question():
+    from app.api.chat import conversation_history
+    from app.chat.schemas import StreamChatRequest
+
+    request = StreamChatRequest.model_validate(
+        {
+            "threadId": "00000000-0000-0000-0000-000000000001",
+            "messages": [
+                {"role": "user", "content": "Apple revenue?"},
+                {"role": "assistant", "parts": [{"type": "text", "text": "$391B"}]},
+                {"role": "assistant", "content": "  "},
+                {"role": "user", "content": "And Microsoft?"},
+            ],
+        }
+    )
+    assert conversation_history(request.messages) == [
+        ("user", "Apple revenue?"),
+        ("assistant", "$391B"),
+    ]

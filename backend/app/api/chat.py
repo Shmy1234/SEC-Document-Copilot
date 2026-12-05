@@ -1,8 +1,10 @@
+from collections.abc import AsyncIterator, Callable
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
+from starlette.background import BackgroundTask
 
 from app.auth.dependencies import AuthenticatedUser, get_current_user
 from app.chat.graph import TurnContext
@@ -63,6 +65,7 @@ def get_chat_turn(
             retriever=retriever,
             grounding_validator=grounding_validator,
             moderator=resources.moderator,
+            answer_cache=resources.answer_cache,
         ),
         callbacks=resources.callbacks,
     )
@@ -199,6 +202,24 @@ async def get_citation_source(
     }
 
 
+def _message_text(message: UIMessage) -> str:
+    if message.content and message.content.strip():
+        return message.content
+    return "".join(part.text or "" for part in message.parts if part.type == "text")
+
+
+def conversation_history(messages: list[UIMessage]) -> list[tuple[str, str]]:
+    """Earlier turns, oldest first, without the latest user message."""
+    last_user = max(
+        (index for index, message in enumerate(messages) if message.role == "user"), default=0
+    )
+    return [
+        (message.role, text)
+        for message in messages[:last_user]
+        if message.role in {"user", "assistant"} and (text := _message_text(message)).strip()
+    ]
+
+
 def latest_user_text(messages: list[UIMessage]) -> str:
     # Only the newest user message is the question. Falling back to an earlier
     # one would silently re-ask a previous question when the new one is blank.
@@ -215,12 +236,56 @@ def latest_user_text(messages: list[UIMessage]) -> str:
     )
 
 
+def admit_turn(resources: Resources, user_id: UUID) -> Callable[[], None]:
+    """Apply the per-user rate limit and take an in-flight slot.
+
+    Returns an idempotent release for the slot. Raises 429 (with Retry-After)
+    for a user over their limit and 503 when the server is at capacity.
+    """
+    limiter = getattr(resources, "rate_limiter", None)
+    if limiter is not None and (wait := limiter.acquire(str(user_id))):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many questions; try again shortly",
+            headers={"Retry-After": str(int(wait))},
+        )
+    slots = getattr(resources, "turn_slots", None)
+    if slots is None:
+        return lambda: None
+    if not slots.try_acquire():
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="The assistant is at capacity; try again shortly",
+            headers={"Retry-After": "2"},
+        )
+    released = False
+
+    def release() -> None:
+        nonlocal released
+        if not released:
+            released = True
+            slots.release()
+
+    return release
+
+
+async def _release_when_done(
+    stream: AsyncIterator[str], release: Callable[[], None]
+) -> AsyncIterator[str]:
+    try:
+        async for chunk in stream:
+            yield chunk
+    finally:
+        release()
+
+
 @router.post("/stream")
 async def stream_chat(
     request: StreamChatRequest,
     user: CurrentUser,
     store: ChatStoreDependency,
     turn: ChatTurnDependency,
+    resources: ResourcesDependency,
 ) -> StreamingResponse:
     try:
         await store.get_thread(user.id, request.thread_id)
@@ -228,12 +293,25 @@ async def stream_chat(
         raise map_thread_error(error) from error
 
     user_text = latest_user_text(request.messages)
+    release = admit_turn(resources, user.id)
 
     # Auth and ownership already failed as HTTP above. Everything from here runs
     # inside the stream so the client sees real stage progress, and failures
     # arrive as typed data-error parts rather than a dead connection.
     return StreamingResponse(
-        stream_chat_turn(turn.run(thread_id=request.thread_id, question=user_text)),
+        _release_when_done(
+            stream_chat_turn(
+                turn.run(
+                    thread_id=request.thread_id,
+                    question=user_text,
+                    history=conversation_history(request.messages),
+                )
+            ),
+            release,
+        ),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        # Backstop: a client that disconnects before the body starts never runs
+        # the generator's finally, so the slot is also released after the response.
+        background=BackgroundTask(release),
     )
