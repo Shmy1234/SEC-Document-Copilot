@@ -1,0 +1,8 @@
+[
+  {"stored": "What was Apple's revenue in fiscal 2025?", "asked": "Apple fiscal 2025 revenue?", "may_share": true},
+  {"stored": "What was Apple's revenue in fiscal 2025?", "asked": "What was Apple's revenue in fiscal 2024?", "may_share": false},
+  {"stored": "What was Apple's revenue in fiscal 2025?", "asked": "What was Microsoft's revenue in fiscal 2025?", "may_share": false},
+  {"stored": "Top 3 risks for NVIDIA", "asked": "Top 5 risks for NVIDIA", "may_share": false},
+  {"stored": "How did AWS grow in 2024?", "asked": "How did Amazon Web Services grow in 2024?", "may_share": true},
+  {"stored": "Microsoft cloud revenue FY24", "asked": "Microsoft cloud revenue fiscal 2024", "may_share": true}
+]

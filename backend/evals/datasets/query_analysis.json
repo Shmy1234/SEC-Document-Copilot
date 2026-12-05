@@ -1,0 +1,12 @@
+[
+  {"question": "What were Apple's total net sales in fiscal 2025?", "tickers": ["AAPL"], "fiscal_years": [2025]},
+  {"question": "How did iPhone revenue trend from fiscal 2023 to fiscal 2025?", "tickers": ["AAPL"], "fiscal_years": [2023, 2024, 2025]},
+  {"question": "Compare Azure and AWS growth in FY24", "tickers": ["AMZN", "MSFT"], "fiscal_years": [2024]},
+  {"question": "NVIDIA data center revenue 2022-2024", "tickers": ["NVDA"], "fiscal_years": [2022, 2023, 2024]},
+  {"question": "What does Alphabet say about YouTube ads?", "tickers": ["GOOGL"], "fiscal_years": []},
+  {"question": "GOOGL and MSFT capital expenditures in 2025", "tickers": ["GOOGL", "MSFT"], "fiscal_years": [2025]},
+  {"question": "Amazon's fiscal year 2021 operating income", "tickers": ["AMZN"], "fiscal_years": [2021]},
+  {"question": "What risks do the filings describe about AI regulation?", "tickers": [], "fiscal_years": []},
+  {"question": "How much did Microsoft spend on R&D in FY'23?", "tickers": ["MSFT"], "fiscal_years": [2023]},
+  {"question": "Apple vs NVIDIA gross margin through fiscal 2021 and fiscal 2022", "tickers": ["AAPL", "NVDA"], "fiscal_years": [2021, 2022]}
+]

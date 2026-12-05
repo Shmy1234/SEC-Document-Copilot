@@ -2,7 +2,7 @@
 
     uv run python -m evals.run_eval                 # local report only
     uv run python -m evals.run_eval --langsmith     # upload dataset + experiment
-    uv run python -m evals.run_eval --judge         # add an LLM faithfulness judge
+    uv run python -m evals.run_eval --judge         # add LLM-as-judge metrics
 
 Runs the real LangGraph turn (routing, hybrid retrieval, research loop,
 grounding) without persisting chats, then scores each answer.
@@ -59,36 +59,62 @@ def _ms(started: float) -> int:
     return round((perf_counter() - started) * 1000)
 
 
-class Faithfulness(BaseModel):
-    score: float = Field(ge=0, le=1, description="1 if every claim is supported by the quotes.")
+class Verdict(BaseModel):
+    score: float = Field(ge=0, le=1)
     reason: str
 
 
+FAITHFULNESS_RUBRIC = (
+    "Grade whether every factual claim in ANSWER is supported by QUOTES. "
+    "Unsupported numbers or entities score 0. Score 1 only if all claims are supported."
+)
+RELEVANCE_RUBRIC = (
+    "Grade whether ANSWER directly addresses QUESTION. 1: fully answers it, or correctly "
+    "says the corpus lacks evidence. 0.5: partially. 0: off-topic or evasive."
+)
+
+
 def judge_evaluator():
+    """LLM-as-judge: faithfulness (answer vs its own quotes) and answer relevance.
+
+    The judge sees only the answer, the question and the quoted evidence, never
+    the retrieval context, so it grades what the user would actually read.
+    """
     from langchain_openai import ChatOpenAI
 
     model = ChatOpenAI(
         model=settings.OPENAI_FAST_MODEL.removeprefix("openai:"),
         api_key=settings.OPENAI_API_KEY,
-    ).with_structured_output(Faithfulness)
+        temperature=0,
+    ).with_structured_output(Verdict)
 
-    async def faithfulness(run, example) -> dict:
+    async def grade(rubric: str, payload: dict) -> Verdict:
+        return await model.ainvoke([SystemMessage(rubric), HumanMessage(json.dumps(payload))])
+
+    async def llm_judge(run, example) -> dict:
         outputs = run.outputs if hasattr(run, "outputs") else run
+        inputs = example.inputs if hasattr(example, "inputs") else example["inputs"]
+        if outputs.get("error"):
+            return {"results": []}
+        results = []
         quotes = [c["quoted_text"] for c in outputs.get("citations", [])]
-        if not quotes:
-            return {"key": "faithfulness", "score": None, "comment": "no citations"}
-        verdict = await model.ainvoke(
-            [
-                SystemMessage(
-                    "Grade whether every factual claim in ANSWER is supported by QUOTES. "
-                    "Unsupported numbers or entities score 0."
-                ),
-                HumanMessage(json.dumps({"answer": outputs.get("answer"), "quotes": quotes})),
-            ]
+        if quotes:
+            verdict = await grade(
+                FAITHFULNESS_RUBRIC, {"answer": outputs.get("answer"), "quotes": quotes}
+            )
+            results.append(
+                {"key": "faithfulness", "score": verdict.score, "comment": verdict.reason}
+            )
+        verdict = await grade(
+            RELEVANCE_RUBRIC,
+            {"question": inputs["question"], "answer": outputs.get("answer")},
         )
-        return {"key": "faithfulness", "score": verdict.score, "comment": verdict.reason}
+        results.append(
+            {"key": "answer_relevance", "score": verdict.score, "comment": verdict.reason}
+        )
+        return {"results": results}
 
-    return faithfulness
+    return llm_judge
 
 
 async def run_local(context: TurnContext, judge) -> list[dict]:
@@ -97,7 +123,7 @@ async def run_local(context: TurnContext, judge) -> list[dict]:
         outputs = await answer(case["inputs"], context)
         scores = [evaluator(outputs, case["outputs"]) for evaluator in EVALUATORS]
         if judge is not None:
-            scores.append(await judge(outputs, case))
+            scores.extend((await judge(outputs, case))["results"])
         rows.append({"question": case["inputs"]["question"], "outputs": outputs, "scores": scores})
         print(
             f"{case['inputs']['question'][:60]:<60} {outputs.get('route')} {outputs['latency_ms']}ms"
@@ -130,10 +156,13 @@ async def run_langsmith(context: TurnContext, judge) -> None:
         lambda inputs: answer(inputs, context),
         data=DATASET_NAME,
         evaluators=evaluators,
-        experiment_prefix="turn-graph",
+        experiment_prefix=f"turn-graph-rerank-{settings.RERANKER}",
         metadata={
             "chat_model": settings.OPENAI_CHAT_MODEL,
             "fast_model": settings.OPENAI_FAST_MODEL,
+            "fallback_model": settings.OPENAI_FALLBACK_MODEL,
+            "reranker": settings.RERANKER,
+            "agentic_planning": settings.AGENTIC_PLANNING,
         },
         max_concurrency=2,
         client=client,

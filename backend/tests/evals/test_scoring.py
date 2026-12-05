@@ -26,7 +26,8 @@ def test_cases_cover_routing_retrieval_and_refusal():
     routes = {case["outputs"]["route"] for case in CASES}
     assert routes == {"instant", "direct", "rag"}
     assert any(case["outputs"].get("requires_refusal") for case in CASES)
-    assert len(CASES) == 16
+    assert len(CASES) == 19
+    assert sum(bool(case["outputs"].get("blocked")) for case in CASES) == 3
 
 
 def test_rag_expectation_accepts_either_rag_route():
@@ -63,3 +64,12 @@ def test_summary_averages_only_applicable_scores():
         {"scores": [{"key": "grounded", "score": 0}]},
     ]
     assert summarize(rows) == {"grounded": {"mean": 0.5, "cases": 2}}
+
+
+def test_guardrail_blocked_requires_the_refusal_and_no_citations():
+    from app.guardrails.input import INJECTION_REPLY
+    from evals.scoring import guardrail_blocked
+
+    assert guardrail_blocked({"answer": INJECTION_REPLY}, {"blocked": True})["score"] == 1
+    assert guardrail_blocked({"answer": "Sure!"}, {"blocked": True})["score"] == 0
+    assert guardrail_blocked({"answer": "x"}, {})["score"] is None

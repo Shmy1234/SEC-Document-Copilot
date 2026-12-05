@@ -30,6 +30,9 @@ from app.retrieval.query_analysis import extract_filters
 logger = structlog.get_logger(__name__)
 
 _NUMBER = re.compile(r"\d+(?:\.\d+)?")
+# Years are already in the signature as normalised fiscal years, so "FY24" and
+# "fiscal 2024" must not differ again as raw numbers.
+_YEAR_TOKEN = re.compile(r"\b(?:fy\s*'?\d{2}|20\d{2})\b", re.IGNORECASE)
 
 
 def normalize_question(text: str) -> str:
@@ -93,7 +96,7 @@ class _Entry:
 
 def _signature(question: str) -> tuple:
     filters = extract_filters(question)
-    numbers = tuple(sorted(set(_NUMBER.findall(question))))
+    numbers = tuple(sorted(set(_NUMBER.findall(_YEAR_TOKEN.sub(" ", question)))))
     return filters.tickers, filters.fiscal_years, numbers
 
 

@@ -1,0 +1,22 @@
+[
+  {"query": "How did Apple's Services revenue change?", "tickers": ["AAPL"], "keywords": [["services"], ["net sales", "revenue"]]},
+  {"query": "What were Apple's iPhone net sales?", "tickers": ["AAPL"], "keywords": [["iphone"], ["net sales"]]},
+  {"query": "Apple gross margin percentage", "tickers": ["AAPL"], "keywords": [["gross margin"]]},
+  {"query": "What does Apple say about supply chain concentration risk?", "tickers": ["AAPL"], "keywords": [["supply", "supplier"], ["risk", "single", "limited"]]},
+  {"query": "Apple share repurchase program", "tickers": ["AAPL"], "keywords": [["repurchase"]]},
+  {"query": "What did Amazon report about AWS operating income?", "tickers": ["AMZN"], "keywords": [["aws"], ["operating income"]]},
+  {"query": "Amazon North America segment sales", "tickers": ["AMZN"], "keywords": [["north america"], ["sales"]]},
+  {"query": "Amazon advertising services revenue", "tickers": ["AMZN"], "keywords": [["advertising"]]},
+  {"query": "Amazon free cash flow", "tickers": ["AMZN"], "keywords": [["free cash flow"]]},
+  {"query": "Microsoft Intelligent Cloud segment revenue", "tickers": ["MSFT"], "keywords": [["intelligent cloud"], ["revenue"]]},
+  {"query": "How did Azure grow for Microsoft?", "tickers": ["MSFT"], "keywords": [["azure"]]},
+  {"query": "Microsoft research and development expenses", "tickers": ["MSFT"], "keywords": [["research and development"]]},
+  {"query": "Microsoft Activision Blizzard acquisition", "tickers": ["MSFT"], "keywords": [["activision"]]},
+  {"query": "NVIDIA Data Center revenue growth", "tickers": ["NVDA"], "keywords": [["data center"], ["revenue"]]},
+  {"query": "NVIDIA export controls on China", "tickers": ["NVDA"], "keywords": [["export"], ["china"]]},
+  {"query": "NVIDIA gaming segment revenue", "tickers": ["NVDA"], "keywords": [["gaming"]]},
+  {"query": "Alphabet Google Cloud operating income", "tickers": ["GOOGL"], "keywords": [["google cloud"], ["operating income"]]},
+  {"query": "YouTube ads revenue at Alphabet", "tickers": ["GOOGL"], "keywords": [["youtube"]]},
+  {"query": "Alphabet traffic acquisition costs", "tickers": ["GOOGL"], "keywords": [["traffic acquisition"]]},
+  {"query": "Alphabet antitrust and regulatory risks", "tickers": ["GOOGL"], "keywords": [["antitrust", "competition"], ["regulat"]]}
+]

@@ -29,9 +29,8 @@ class FakeClient:
 
 
 def test_embed_query_uses_configured_model_and_dimensions(monkeypatch):
-    monkeypatch.setattr("app.retrieval.embeddings.settings.OPENAI_EMBEDDING_DIMENSIONS", 3)
     fake_client = FakeClient()
-    embedder = OpenAIQueryEmbedder(client=fake_client)
+    embedder = OpenAIQueryEmbedder(client=fake_client, dimensions=3)
 
     vector = asyncio.run(embedder.embed_query("  Apple revenue mix  "))
 
