@@ -19,6 +19,7 @@ from pydantic import SecretStr, ValidationError
 from app.assistant.outputs import AgentAnswer
 from app.assistant.planner import ResearchPlan
 from app.assistant.tools import RESEARCH_TOOL_SPECS
+from app.chat.memory import StandaloneQuestion
 from app.chat.routing import ModelRouteDecision
 from app.config import Settings
 from app.llm.resilience import CircuitBreaker, resilient
@@ -35,6 +36,7 @@ class ChatModels:
     # Optional roles: a turn without them skips planning / LLM reranking.
     planner: Runnable[Messages, ResearchPlan] | None = None
     rerank: Runnable[Messages, RankedPassages] | None = None
+    condense: Runnable[Messages, StandaloneQuestion] | None = None
 
 
 def _chat_model(settings: Settings, model: str) -> ChatOpenAI:
@@ -86,4 +88,5 @@ def build_chat_models(settings: Settings) -> ChatModels:
         research=build("chat", lambda m: m.bind_tools(RESEARCH_TOOL_SPECS, tool_choice="any")),
         planner=build("fast", lambda m: m.with_structured_output(ResearchPlan)),
         rerank=build("fast", lambda m: m.with_structured_output(RankedPassages)),
+        condense=build("fast", lambda m: m.with_structured_output(StandaloneQuestion)),
     )
