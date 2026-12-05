@@ -96,3 +96,47 @@ def test_extract_sec_html_preserves_rejected_table_as_narrative():
         "Executive officers",
         "Name Age Position Jane Doe 57 Chief Executive Officer",
     ]
+
+
+def test_extract_sec_html_reads_item_heading_without_space_after_period():
+    # Alphabet writes "ITEM 7.MANAGEMENT'S DISCUSSION ...".
+    source = """
+    <html><body>
+      <div>ITEM 1C. CYBERSECURITY</div><p>Security program.</p>
+      <div>ITEM 7.MANAGEMENT'S DISCUSSION AND ANALYSIS</div><p>Revenues grew.</p>
+    </body></html>
+    """
+
+    document = extract_sec_html(source)
+
+    assert document.blocks[-1].section_path == ("ITEM 7. MANAGEMENT'S DISCUSSION AND ANALYSIS",)
+
+
+def test_extract_sec_html_reads_item_heading_from_layout_table():
+    # Amazon puts each item heading in a one-row layout table.
+    source = """
+    <html><body>
+      <table><tr><td>Item 7.</td><td>Management's Discussion and Analysis</td></tr></table>
+      <p>Net sales increased.</p>
+    </body></html>
+    """
+
+    document = extract_sec_html(source)
+
+    assert document.blocks[-1].section_path == ("Item 7. Management's Discussion and Analysis",)
+
+
+def test_extract_sec_html_does_not_treat_cross_references_or_contents_as_headings():
+    source = """
+    <html><body>
+      <div>Item 6. [Reserved]</div><div>Item 1A. Risk Factors</div>
+      <table><tr><td>Page</td><td>Item 1. Business</td><td>3</td></tr></table>
+      <p>See Item 7 of Part II for details.</p>
+      <p>Item 1.5 million units shipped.</p>
+    </body></html>
+    """
+
+    document = extract_sec_html(source)
+
+    assert document.blocks[0].section_path == ("Item 6. [Reserved]",)
+    assert {block.section_path for block in document.blocks[2:]} == {("Item 1A. Risk Factors",)}

@@ -44,8 +44,9 @@ TOPICS = [
     ("business", "ITEM 1. BUSINESS%", 4, False),
     ("risks", "%RISK FACTORS%", 4, False),
 ]
-# Some filings were ingested without section labels (most Amazon and Alphabet
-# chunks), so a topic falls back to sampling by what the text says.
+# The golden set was drawn before `ingest.backfill_sections` fixed the Amazon
+# and Alphabet section labels, so a topic falls back to sampling by what the
+# text says when too few chunks carry the section label.
 CONTENT = {
     "results": r"(net sales|revenue|operating income).{0,60}(increased|decreased|grew|declined)",
     "financials": r"(net income|operating income|cash flows?|total assets|diluted)",
