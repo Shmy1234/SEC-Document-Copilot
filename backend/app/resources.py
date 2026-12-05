@@ -5,7 +5,7 @@ the FastAPI lifespan and shared by every request. Building these per request
 was the backend's largest source of latency and leaked database connections.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import httpx
 from langchain_core.tracers.langchain import LangChainTracer
@@ -21,6 +21,9 @@ from app.config import Settings
 from app.database.engine import create_database_engine, create_session_factory
 from app.database.supabase import create_service_role_client
 from app.guardrails import Moderator, OpenAIModerator
+from app.retrieval.embeddings import OpenAIQueryEmbedder
+from app.retrieval.rerank import CrossEncoderReranker, LLMReranker, Reranker
+from app.retrieval.retriever import DocumentRetriever
 
 
 @dataclass
@@ -34,6 +37,7 @@ class Resources:
     engine: Engine | None = None
     http: httpx.AsyncClient | None = None
     moderator: Moderator | None = None
+    retriever: DocumentRetriever | None = None
 
     @property
     def callbacks(self) -> list[LangChainTracer]:
@@ -54,9 +58,13 @@ def build_resources(settings: Settings) -> Resources:
     engine = create_database_engine(settings.sqlalchemy_database_url)
     http = httpx.AsyncClient(timeout=5.0)
     openai = AsyncOpenAI(api_key=settings.OPENAI_API_KEY)
+    session_factory = create_session_factory(engine)
+    models = build_chat_models(settings)
+    if not settings.AGENTIC_PLANNING:
+        models = replace(models, planner=None)
     return Resources(
         engine=engine,
-        session_factory=create_session_factory(engine),
+        session_factory=session_factory,
         openai=openai,
         moderator=OpenAIModerator(openai) if settings.GUARDRAILS_MODERATION else None,
         supabase=create_service_role_client(),
@@ -66,9 +74,22 @@ def build_resources(settings: Settings) -> Resources:
             supabase_url=settings.SUPABASE_URL,
             anon_key=settings.SUPABASE_ANON_KEY,
         ),
-        models=build_chat_models(settings),
+        models=models,
         tracer=build_tracer(settings),
+        retriever=DocumentRetriever(
+            session_factory=session_factory,
+            embedder=OpenAIQueryEmbedder(openai),
+            reranker=build_reranker(settings, models),
+        ),
     )
+
+
+def build_reranker(settings: Settings, models: ChatModels) -> Reranker | None:
+    if settings.RERANKER == "llm" and models.rerank is not None:
+        return LLMReranker(models.rerank)
+    if settings.RERANKER == "cross_encoder":
+        return CrossEncoderReranker(settings.CROSS_ENCODER_MODEL)
+    return None
 
 
 def build_tracer(settings: Settings) -> LangChainTracer | None:

@@ -24,7 +24,9 @@ from perf.bench_turn import (
 def test_twenty_asgi_stream_requests_share_lifespan_clients():
     result = asyncio.run(reuse_measurement())
 
-    assert len(result.responses) == len(result.adapters) == len(result.store.saved) == 20
+    assert len(result.responses) == len(result.store.saved) == 20
+    # The retriever (and its reranker) is built once in the lifespan, not per request.
+    assert len(result.adapters) == 1
     for response in result.responses:
         assert response.status_code == 200
         assert '"finishReason": "stop"' in response.text

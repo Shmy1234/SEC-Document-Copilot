@@ -17,10 +17,12 @@ from langchain_openai import ChatOpenAI
 from pydantic import SecretStr, ValidationError
 
 from app.assistant.outputs import AgentAnswer
+from app.assistant.planner import ResearchPlan
 from app.assistant.tools import RESEARCH_TOOL_SPECS
 from app.chat.routing import ModelRouteDecision
 from app.config import Settings
 from app.llm.resilience import CircuitBreaker, resilient
+from app.retrieval.rerank import RankedPassages
 
 Messages = list[BaseMessage]
 
@@ -30,6 +32,9 @@ class ChatModels:
     route: Runnable[Messages, ModelRouteDecision]
     quick_answer: Runnable[Messages, AgentAnswer]
     research: Runnable[Messages, AIMessage]
+    # Optional roles: a turn without them skips planning / LLM reranking.
+    planner: Runnable[Messages, ResearchPlan] | None = None
+    rerank: Runnable[Messages, RankedPassages] | None = None
 
 
 def _chat_model(settings: Settings, model: str) -> ChatOpenAI:
@@ -79,4 +84,6 @@ def build_chat_models(settings: Settings) -> ChatModels:
         # tool_choice="any" makes every step a tool call, so the run always ends
         # through submit_answer with a structured answer.
         research=build("chat", lambda m: m.bind_tools(RESEARCH_TOOL_SPECS, tool_choice="any")),
+        planner=build("fast", lambda m: m.with_structured_output(ResearchPlan)),
+        rerank=build("fast", lambda m: m.with_structured_output(RankedPassages)),
     )

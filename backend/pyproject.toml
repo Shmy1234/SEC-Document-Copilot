@@ -57,3 +57,6 @@ dev = [
 ingest = [
     "docling==2.115.0",
 ]
+rerank = [
+    "sentence-transformers>=5.1",
+]

@@ -203,17 +203,32 @@ async def research(
     model: Runnable[list[AnyMessage], AIMessage],
     deps: DocumentAgentDeps,
     prefetched: list[SourcePassage] | None = None,
+    planned: list[tuple[SearchFilingsArgs, list[SourcePassage]]] | None = None,
     limits: ResearchLimits | None = None,
 ) -> GroundedAnswer:
-    messages: list[AnyMessage] = [HumanMessage(question)]
+    """Run the research loop.
+
+    `prefetched` is the verbatim-question search from routing; `planned` holds the
+    planner's sub-query searches. Both are shown to the model as searches it
+    already made, in one parallel step, so it starts from evidence and spends its
+    request budget only on what is still missing.
+    """
+    searches: list[tuple[SearchFilingsArgs, list[SourcePassage]]] = []
     if prefetched is not None:
-        # The routing step already searched the question verbatim. Present that as
-        # the model's first search so it starts from evidence instead of spending
-        # a request asking for it.
-        args = SearchFilingsArgs(query=question, top_k=5)
-        call = {"name": SEARCH_FILINGS, "args": args.model_dump(), "id": PREFETCH_CALL_ID}
-        result = await search_filings(deps, args, prefetched=prefetched)
-        messages += [AIMessage(content="", tool_calls=[call]), _tool_message(call, result)]
+        searches.append((SearchFilingsArgs(query=question, top_k=5), prefetched))
+    searches += planned or []
+
+    messages: list[AnyMessage] = [HumanMessage(question)]
+    if searches:
+        calls, results = [], []
+        for index, (args, passages) in enumerate(searches):
+            call_id = PREFETCH_CALL_ID if index == 0 else f"{PREFETCH_CALL_ID}-{index}"
+            call = {"name": SEARCH_FILINGS, "args": args.model_dump(), "id": call_id}
+            calls.append(call)
+            results.append(
+                _tool_message(call, await search_filings(deps, args, prefetched=passages))
+            )
+        messages += [AIMessage(content="", tool_calls=calls), *results]
 
     final = await research_graph.ainvoke(
         {"messages": messages},

@@ -42,7 +42,7 @@ class DocumentAgentDeps:
         self.on_stage = on_stage or ignore_stage
         self.retrieved_passages = retrieved_passages if retrieved_passages is not None else []
         self.retrieval_filters = retrieval_filters or RetrievalFilters()
-        self.search_cache: dict[tuple[str, int], list[EvidenceCandidate]] = {}
+        self.search_cache: dict[tuple, list[EvidenceCandidate]] = {}
         self.evidence_candidates: dict[UUID, EvidenceCandidate] = {}
         self.evidence_query = ""
         self.retrieval_completed = False

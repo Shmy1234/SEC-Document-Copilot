@@ -13,7 +13,7 @@ from app.assistant.deps import DocumentAgentDeps
 from app.assistant.outputs import CitationDraft
 from app.chat.stages import RetrievalError
 from app.grounding.evidence import EvidenceCandidate
-from app.retrieval.schemas import SourcePassage
+from app.retrieval.schemas import RetrievalFilters, SourcePassage
 
 NO_MATCHES = (
     "No matching filing passages were found. Stop searching and report insufficient evidence."
@@ -26,6 +26,18 @@ ToolResult = list[EvidenceCandidate] | str
 class SearchFilingsArgs(BaseModel):
     query: str = Field(min_length=1, description="Search wording for the filing corpus.")
     top_k: int = Field(default=5, ge=1, description="Passages to return; capped at 10.")
+    tickers: list[str] = Field(
+        default_factory=list,
+        description="Restrict to these tickers (AAPL, AMZN, GOOGL, MSFT, NVDA). Empty: question's.",
+    )
+    fiscal_years: list[int] = Field(
+        default_factory=list, description="Restrict to these fiscal years. Empty: question's."
+    )
+
+    def filters(self, default: RetrievalFilters) -> RetrievalFilters:
+        if not (self.tickers or self.fiscal_years):
+            return default
+        return RetrievalFilters(tickers=self.tickers, fiscal_years=self.fiscal_years)
 
 
 class ReadChunkArgs(BaseModel):
@@ -86,7 +98,13 @@ async def search_filings(
     prefetched: list[SourcePassage] | None = None,
 ) -> ToolResult:
     effective_top_k = min(args.top_k, 10)
-    cache_key = (" ".join(args.query.split()).casefold(), effective_top_k)
+    filters = args.filters(deps.retrieval_filters)
+    cache_key = (
+        " ".join(args.query.split()).casefold(),
+        effective_top_k,
+        filters.tickers,
+        filters.fiscal_years,
+    )
     candidates = deps.search_cache.get(cache_key)
     if candidates is None:
         if prefetched is not None:
@@ -97,7 +115,8 @@ async def search_filings(
                     args.query,
                     top_k=effective_top_k,
                     candidate_k=50,
-                    filters=deps.retrieval_filters,
+                    filters=filters,
+                    relax_filters=True,
                 )
             except Exception as error:
                 # Embeddings and pgvector are external boundaries; surface a typed

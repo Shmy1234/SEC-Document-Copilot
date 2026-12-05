@@ -20,7 +20,6 @@ from app.chat.turn import ChatTurn
 from app.database.chats import ChatStore, ForbiddenThreadError, ThreadNotFoundError
 from app.grounding.validator import GroundingValidator
 from app.resources import Resources
-from app.retrieval.embeddings import OpenAIQueryEmbedder
 from app.retrieval.retriever import DocumentRetriever
 
 router = APIRouter(prefix="/chat", tags=["chat"])
@@ -38,10 +37,8 @@ def get_chat_store(resources: ResourcesDependency) -> ChatStore:
 
 
 def get_document_retriever(resources: ResourcesDependency) -> DocumentRetriever:
-    return DocumentRetriever(
-        session_factory=resources.session_factory,
-        embedder=OpenAIQueryEmbedder(resources.openai),
-    )
+    # Built once in the lifespan with its reranker; see app/resources.py.
+    return resources.retriever
 
 
 def get_grounding_validator() -> GroundingValidator:
