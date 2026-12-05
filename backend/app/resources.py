@@ -66,7 +66,13 @@ def build_resources(settings: Settings) -> Resources:
     session_factory = create_session_factory(engine)
     # One embedding cache shared by retrieval and the answer cache: the cache
     # lookup's embedding is reused by the search that follows a miss.
-    embedder = CachedQueryEmbedder(OpenAIQueryEmbedder(openai))
+    embedder = CachedQueryEmbedder(
+        OpenAIQueryEmbedder(
+            openai,
+            model=settings.OPENAI_EMBEDDING_MODEL,
+            dimensions=settings.OPENAI_EMBEDDING_DIMENSIONS,
+        )
+    )
     models = build_chat_models(settings)
     if not settings.AGENTIC_PLANNING:
         models = replace(models, planner=None)
