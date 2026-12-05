@@ -51,9 +51,9 @@ export class ChatRegistry {
   }
 
   /** Resolves once the thread's stored messages are in the chat. Runs once. */
-  loadHistory(threadId: string): Promise<void> {
+  loadHistory(threadId: string, replace = false): Promise<void> {
     const entry = this.#entry(threadId)
-    entry.history ??= this.#fetchHistory(threadId)
+    entry.history ??= this.#fetchHistory(threadId, replace)
       .then(() => {
         entry.loaded = true
       })
@@ -68,7 +68,7 @@ export class ChatRegistry {
     const entry = this.#entry(threadId)
     entry.history = null
     entry.loaded = false
-    return this.loadHistory(threadId)
+    return this.loadHistory(threadId, true)
   }
 
   /**
@@ -87,6 +87,23 @@ export class ChatRegistry {
     try {
       await entry.chat.sendMessage({ text }, { body: { threadId } })
       if (entry.chat.error) entry.sendFailure = { error: entry.chat.error, text }
+    } finally {
+      this.#setRunning(threadId, false)
+    }
+  }
+
+  async resolveApproval(threadId: string, approvalId: string, approved: boolean): Promise<void> {
+    const entry = this.#entry(threadId)
+    if (this.#running.has(threadId)) return
+    this.#setRunning(threadId, true)
+    const previous = entry.chat.messages
+    try {
+      // Replace the paused assistant plan with its continued answer.
+      await entry.chat.regenerate({ body: { threadId, approvalId, approved } })
+      if (entry.chat.error) {
+        entry.chat.messages = previous
+        throw entry.chat.error
+      }
     } finally {
       this.#setRunning(threadId, false)
     }
@@ -138,12 +155,12 @@ export class ChatRegistry {
     return entry
   }
 
-  async #fetchHistory(threadId: string): Promise<void> {
+  async #fetchHistory(threadId: string, replace: boolean): Promise<void> {
     const rows = await chatApi.listMessages(threadId)
     const chat = this.chatFor(threadId)
     // A run that started while this was in flight owns the thread now; its
     // messages are newer than anything the fetch could have seen.
-    if (this.#running.has(threadId) || chat.messages.length > 0) return
+    if (this.#running.has(threadId) || (!replace && chat.messages.length > 0)) return
     chat.messages = rows.map(toInitialChatMessage)
   }
 

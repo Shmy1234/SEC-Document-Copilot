@@ -4,7 +4,7 @@ import { memo, useRef, useState } from 'react'
 
 import { AnswerBody } from '@/components/chat/AnswerBody'
 import { CitationChip } from '@/components/chat/CitationChip'
-import { messageCitations, messageRoute, messageText } from '@/components/chat/message-format'
+import { messageCitations, messageId, messageRoute, messageText } from '@/components/chat/message-format'
 import { Button } from '@/components/ui/button'
 import { isGroundedRoute, type Citation } from '@/lib/chat-api'
 
@@ -70,7 +70,7 @@ export const AssistantMessage = memo(function AssistantMessage({
                 key={`${citation.chunk_id}-${citation.citation_index}`}
                 onSelect={() =>
                   onCitationSelect(
-                    message.id,
+                    messageId(message),
                     citation,
                     chipRefs.current.get(citation.citation_index) ?? null,
                   )

@@ -153,3 +153,9 @@ export function messageText(message: { parts: ReadonlyArray<unknown> }): string 
     })
     .join('')
 }
+
+/** The database id is available once a grounded answer has been saved. */
+export function messageId(message: UIMessage): string {
+  const metadata = message.metadata as { savedId?: unknown } | undefined
+  return typeof metadata?.savedId === 'string' ? metadata.savedId : message.id
+}
