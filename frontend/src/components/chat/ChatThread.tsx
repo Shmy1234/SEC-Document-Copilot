@@ -20,6 +20,7 @@ import {
   PromptInputTextarea,
   PromptInputToolbar,
 } from '@/components/ai-elements/prompt-input'
+import { ApprovalCard } from '@/components/chat/ApprovalCard'
 import { AssistantMessage } from '@/components/chat/AssistantMessage'
 import { ChatEmptyState } from '@/components/chat/ChatEmptyState'
 import { EvidencePanel, type SelectedCitation } from '@/components/chat/EvidencePanel'
@@ -29,7 +30,12 @@ import {
   describeStreamError,
   type ErrorDescription,
 } from '@/components/chat/chat-errors'
-import { messageErrorCode, messageStages, messageText } from '@/components/chat/message-format'
+import {
+  messageApproval,
+  messageErrorCode,
+  messageStages,
+  messageText,
+} from '@/components/chat/message-format'
 import { ErrorNotice } from '@/components/common/ErrorNotice'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -179,6 +185,10 @@ export function ChatThread({ threadId, hasTitle, onThreadChanged }: ChatThreadPr
                     )
                   }
 
+                  // Only the latest message can still be waiting: once resolved, the
+                  // answer is appended after it and the plan becomes history.
+                  const approval =
+                    index === messages.length - 1 && !busy ? messageApproval(message) : null
                   const errorCode = messageErrorCode(message)
                   const failure = errorCode ? describeStreamError(errorCode) : null
                   const question = failure ? questionBefore(index) : null
@@ -192,6 +202,18 @@ export function ChatThread({ threadId, hasTitle, onThreadChanged }: ChatThreadPr
                             selected?.messageId === message.id ? selected.citationIndex : null
                           }
                           streaming={busy && index === messages.length - 1}
+                        />
+                      ) : null}
+                      {approval ? (
+                        <ApprovalCard
+                          approval={approval}
+                          onResolve={async (approved) => {
+                            try {
+                              await chatApi.resolveApproval(threadId, approval.approvalId, approved)
+                            } finally {
+                              setHistoryToken((token) => token + 1)
+                            }
+                          }}
                         />
                       ) : null}
                       {failure ? (

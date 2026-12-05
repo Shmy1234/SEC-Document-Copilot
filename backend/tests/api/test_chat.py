@@ -1,3 +1,4 @@
+import json
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from uuid import UUID, uuid4
@@ -516,3 +517,67 @@ def test_conversation_history_excludes_the_latest_question():
         ("user", "Apple revenue?"),
         ("assistant", "$391B"),
     ]
+
+
+@pytest.mark.anyio
+async def test_paused_research_streams_a_plan_and_resumes_on_decision(user, store):
+    from app.assistant.outputs import AgentAnswer
+    from app.assistant.planner import ResearchPlan, SubQuery
+    from app.chat.approval import ApprovalPolicy, build_checkpointer
+    from app.chat.graph import build_turn_graph
+    from app.chat.quick_rag import INSUFFICIENT_EVIDENCE_ANSWER
+
+    async def override_user():
+        return user
+
+    app.dependency_overrides[get_current_user] = override_user
+    app.dependency_overrides[get_chat_store] = lambda: store
+    app.dependency_overrides[get_document_retriever] = lambda: FakeRetriever()
+    plan = ResearchPlan(sub_queries=[SubQuery(query=f"q{n}") for n in range(3)])
+    models = ChatModels(
+        route=Scripted(ModelRouteDecision(route="deep_rag")),
+        quick_answer=Scripted(AgentAnswer(answer=INSUFFICIENT_EVIDENCE_ANSWER)),
+        research=Scripted(),
+        planner=Scripted(plan),
+    )
+    resources = SimpleNamespace(
+        models=models,
+        callbacks=[],
+        moderator=None,
+        answer_cache=None,
+        approval_policy=ApprovalPolicy(min_sub_queries=3),
+        turn_graph=build_turn_graph(build_checkpointer()),
+    )
+    app.dependency_overrides[get_resources] = lambda: resources
+    await store.create_thread(user.id, "t")
+    thread = str(store.thread_id)
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        paused = await client.post(
+            "/chat/stream",
+            json={"threadId": thread, "messages": [{"role": "user", "content": "Compare all"}]},
+        )
+        approval = next(
+            json.loads(line[6:])["data"]
+            for line in paused.text.splitlines()
+            if '"data-approval"' in line
+        )
+        missing = await client.post(
+            f"/chat/threads/{thread}/approvals/unknown", json={"approved": True}
+        )
+        resumed = await client.post(
+            f"/chat/threads/{thread}/approvals/{approval['approvalId']}",
+            json={"approved": False},
+        )
+        replay = await client.post(
+            f"/chat/threads/{thread}/approvals/{approval['approvalId']}",
+            json={"approved": True},
+        )
+
+    assert approval["estimated_searches"] == 3
+    assert '"finishReason": "stop"' in paused.text
+    assert missing.status_code == status.HTTP_404_NOT_FOUND
+    assert resumed.status_code == status.HTTP_200_OK
+    assert "does not contain enough evidence" in resumed.text
+    assert replay.status_code == status.HTTP_404_NOT_FOUND  # one decision per approval
+    assert models.research.calls == 0

@@ -4,7 +4,8 @@
                  └─ contextualize ─▶ lookup_cache ─┬─ hit ─▶ END                                  │
                                   └─ choose_route ─┬─ instant / direct ─▶ reply_directly ─┤
                                                    ├─ quick_rag ────────▶ quick_rag   ────┼─▶ guard_output
-                                                   └─ deep_rag ─────────▶ deep_rag    ────┘
+                                                   └─ deep_rag ─▶ plan_research ─▶ approve_plan ─┬▶ deep_rag ─┘
+                                                                         (interrupt for a human) └▶ quick_rag (declined)
 
 quick_rag answers from the prefetched passages in one model call; deep_rag runs
 the tool-calling research loop and, if the model fails or blows its budget,
@@ -24,6 +25,7 @@ import structlog
 from langgraph.config import get_stream_writer
 from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
+from langgraph.types import interrupt
 
 from app.assistant.agent import ResearchLimitExceeded, ResearchLimits, research
 from app.assistant.deps import DocumentAgentDeps
@@ -31,6 +33,7 @@ from app.assistant.models import ChatModels
 from app.assistant.outputs import GroundedAnswer
 from app.assistant.planner import SubQuery, plan_research
 from app.assistant.tools import SearchFilingsArgs
+from app.chat.approval import ApprovalDecision, ApprovalPolicy, approval_request
 from app.chat.memory import Turn, condense, needs_context
 from app.chat.quick_rag import answer_from_passages
 from app.chat.routing import ChatRoute, RouteDecision, instant_response, route_question
@@ -73,6 +76,8 @@ class TurnContext:
     output_guard: OutputGuard = field(default_factory=OutputGuard)
     moderator: Moderator | None = None
     answer_cache: SemanticAnswerCache | None = None
+    # None: never pause. Set: deep research with a large plan waits for a human.
+    approval: ApprovalPolicy | None = None
 
 
 class TurnState(TypedDict, total=False):
@@ -87,6 +92,8 @@ class TurnState(TypedDict, total=False):
     guard_findings: list[str]
     degraded: bool
     cache_hit: bool
+    plan: list[SubQuery]
+    approval: str
 
 
 def _publish_stage(stage: Stage) -> None:
@@ -228,7 +235,7 @@ def pick_route(state: TurnState) -> str:
         "instant": "reply_directly",
         "direct": "reply_directly",
         "quick_rag": "quick_rag",
-        "deep_rag": "deep_rag",
+        "deep_rag": "plan_research",
     }[state["route"]]
 
 
@@ -259,7 +266,7 @@ async def deep_rag(state: TurnState, runtime: Runtime[TurnContext]) -> TurnState
         retrieval_filters=extract_filters(state["question"]),
         on_stage=_stage_reporter(),
     )
-    planned = await _run_plan(state["question"], context)
+    planned = await _search_plan(state.get("plan") or [], context)
     prefetched = state.get("prefetched")
     try:
         answer = await research(
@@ -285,20 +292,61 @@ async def deep_rag(state: TurnState, runtime: Runtime[TurnContext]) -> TurnState
     return {"answer": answer}
 
 
-async def _run_plan(
-    question: str, context: TurnContext
-) -> list[tuple[SearchFilingsArgs, list[SourcePassage]]]:
-    """Plan sub-queries and run their searches in parallel.
+async def plan_research_node(state: TurnState, runtime: Runtime[TurnContext]) -> TurnState:
+    """Decompose the question; a sub-query that restates it is dropped because
+    the verbatim question was already searched during routing."""
+    planner = runtime.context.models.planner
+    if planner is None:
+        return {"plan": []}
+    plan = await plan_research(state["question"], planner)
+    verbatim = " ".join(state["question"].split()).casefold()
+    return {
+        "plan": [q for q in plan.sub_queries if " ".join(q.query.split()).casefold() != verbatim]
+    }
 
-    The verbatim question was already searched during routing, so a sub-query
-    that only restates it is skipped. A failed sub-query search is dropped: the
-    agent can still search for that part itself.
-    """
-    if context.models.planner is None:
+
+async def approve_plan(state: TurnState, runtime: Runtime[TurnContext]) -> TurnState:
+    context = runtime.context
+    plan = state.get("plan") or []
+    if context.approval is None or not context.approval.requires(plan):
+        return {}
+    # Pauses the graph; on resume this node re-runs and interrupt() returns the
+    # human's decision instead.
+    decision = ApprovalDecision.model_validate(interrupt(approval_request(state["question"], plan)))
+    if not decision.approved:
+        logger.info("research_plan_declined", planned=len(plan))
+        return {"approval": "declined"}
+    if decision.sub_queries is None:
+        return {"approval": "approved"}
+    edited = []
+    for text in decision.sub_queries:
+        # Human-edited queries drive search too, so they pass the input guard.
+        verdict = context.input_guard.check(text)
+        if verdict.blocked or not verdict.text:
+            continue
+        filters = extract_filters(verdict.text)
+        edited.append(
+            SubQuery(
+                query=verdict.text,
+                tickers=list(filters.tickers),
+                fiscal_years=list(filters.fiscal_years),
+            )
+        )
+    logger.info("research_plan_edited", planned=len(plan), approved=len(edited))
+    return {"approval": "edited", "plan": edited}
+
+
+def after_approval(state: TurnState) -> str:
+    return "quick_rag" if state.get("approval") == "declined" else "deep_rag"
+
+
+async def _search_plan(
+    sub_queries: list[SubQuery], context: TurnContext
+) -> list[tuple[SearchFilingsArgs, list[SourcePassage]]]:
+    """Run the planned searches in parallel. A failed one is dropped: the agent
+    can still search for that part itself."""
+    if not sub_queries:
         return []
-    plan = await plan_research(question, context.models.planner)
-    verbatim = " ".join(question.split()).casefold()
-    sub_queries = [q for q in plan.sub_queries if " ".join(q.query.split()).casefold() != verbatim]
     results = await asyncio.gather(
         *(_search_sub_query(q, context) for q in sub_queries), return_exceptions=True
     )
@@ -337,7 +385,9 @@ def _stage_reporter():
     return report
 
 
-def build_turn_graph():
+def build_turn_graph(checkpointer=None):
+    """Compile the turn graph. Human approval needs a checkpointer so a paused
+    turn can be resumed by a later request; without one, approval must be off."""
     graph = StateGraph(TurnState, context_schema=TurnContext)
     graph.add_node("guard_input", guard_input)
     graph.add_node("guard_output", guard_output)
@@ -346,18 +396,22 @@ def build_turn_graph():
     graph.add_node("choose_route", choose_route)
     graph.add_node("reply_directly", reply_directly)
     graph.add_node("quick_rag", quick_rag)
+    graph.add_node("plan_research", plan_research_node)
+    graph.add_node("approve_plan", approve_plan)
     graph.add_node("deep_rag", deep_rag)
     graph.add_edge(START, "guard_input")
     graph.add_conditional_edges("guard_input", after_input_guard, ["contextualize", "guard_output"])
     graph.add_edge("contextualize", "lookup_cache")
     graph.add_conditional_edges("lookup_cache", after_cache, ["choose_route", END])
     graph.add_conditional_edges(
-        "choose_route", pick_route, ["reply_directly", "quick_rag", "deep_rag"]
+        "choose_route", pick_route, ["reply_directly", "quick_rag", "plan_research"]
     )
+    graph.add_edge("plan_research", "approve_plan")
+    graph.add_conditional_edges("approve_plan", after_approval, ["deep_rag", "quick_rag"])
     for node in ("reply_directly", "quick_rag", "deep_rag"):
         graph.add_edge(node, "guard_output")
     graph.add_edge("guard_output", END)
-    return graph.compile(name="chat_turn")
+    return graph.compile(name="chat_turn", checkpointer=checkpointer)
 
 
 turn_graph = build_turn_graph()

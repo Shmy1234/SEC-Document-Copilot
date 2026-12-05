@@ -17,6 +17,8 @@ from supabase import Client
 
 from app.assistant.models import ChatModels, build_chat_models
 from app.auth.verifier import SupabaseTokenVerifier
+from app.chat.approval import ApprovalPolicy, build_checkpointer
+from app.chat.graph import build_turn_graph
 from app.config import Settings
 from app.database.engine import create_database_engine, create_session_factory
 from app.database.supabase import create_service_role_client
@@ -43,6 +45,9 @@ class Resources:
     answer_cache: SemanticAnswerCache | None = None
     rate_limiter: TokenBucketLimiter | None = None
     turn_slots: ConcurrencyLimiter | None = None
+    approval_policy: ApprovalPolicy | None = None
+    # Compiled with a checkpointer when approval is on; None uses the default graph.
+    turn_graph: object | None = None
 
     @property
     def callbacks(self) -> list[LangChainTracer]:
@@ -94,6 +99,14 @@ def build_resources(settings: Settings) -> Resources:
             per_minute=settings.RATE_LIMIT_PER_MINUTE, burst=settings.RATE_LIMIT_BURST
         ),
         turn_slots=ConcurrencyLimiter(settings.MAX_CONCURRENT_TURNS),
+        approval_policy=(
+            ApprovalPolicy(min_sub_queries=settings.APPROVAL_MIN_SUB_QUERIES)
+            if settings.REQUIRE_RESEARCH_APPROVAL
+            else None
+        ),
+        turn_graph=(
+            build_turn_graph(build_checkpointer()) if settings.REQUIRE_RESEARCH_APPROVAL else None
+        ),
         answer_cache=(
             SemanticAnswerCache(
                 embedder,

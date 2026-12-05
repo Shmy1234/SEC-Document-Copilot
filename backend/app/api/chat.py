@@ -7,6 +7,7 @@ from fastapi.responses import StreamingResponse
 from starlette.background import BackgroundTask
 
 from app.auth.dependencies import AuthenticatedUser, get_current_user
+from app.chat.approval import ApprovalDecision
 from app.chat.graph import TurnContext
 from app.chat.schemas import (
     ChatMessageResponse,
@@ -66,8 +67,10 @@ def get_chat_turn(
             grounding_validator=grounding_validator,
             moderator=resources.moderator,
             answer_cache=resources.answer_cache,
+            approval=getattr(resources, "approval_policy", None),
         ),
         callbacks=resources.callbacks,
+        graph=getattr(resources, "turn_graph", None),
     )
 
 
@@ -313,5 +316,43 @@ async def stream_chat(
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         # Backstop: a client that disconnects before the body starts never runs
         # the generator's finally, so the slot is also released after the response.
+        background=BackgroundTask(release),
+    )
+
+
+@router.post("/threads/{thread_id}/approvals/{approval_id}")
+async def resolve_approval(
+    thread_id: UUID,
+    approval_id: str,
+    decision: ApprovalDecision,
+    user: CurrentUser,
+    store: ChatStoreDependency,
+    turn: ChatTurnDependency,
+    resources: ResourcesDependency,
+) -> StreamingResponse:
+    """Approve, edit or decline a paused research plan and stream the answer."""
+    try:
+        await store.get_thread(user.id, thread_id)
+    except (ThreadNotFoundError, ForbiddenThreadError) as error:
+        raise map_thread_error(error) from error
+    if not await turn.has_pending_approval(thread_id, approval_id):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="No pending approval with that id"
+        )
+
+    release = admit_turn(resources, user.id)
+    return StreamingResponse(
+        _release_when_done(
+            stream_chat_turn(
+                turn.resume(
+                    thread_id=thread_id,
+                    approval_id=approval_id,
+                    decision=decision.model_dump(),
+                )
+            ),
+            release,
+        ),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         background=BackgroundTask(release),
     )
