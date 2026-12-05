@@ -202,6 +202,24 @@ async def get_citation_source(
     }
 
 
+def _message_text(message: UIMessage) -> str:
+    if message.content and message.content.strip():
+        return message.content
+    return "".join(part.text or "" for part in message.parts if part.type == "text")
+
+
+def conversation_history(messages: list[UIMessage]) -> list[tuple[str, str]]:
+    """Earlier turns, oldest first, without the latest user message."""
+    last_user = max(
+        (index for index, message in enumerate(messages) if message.role == "user"), default=0
+    )
+    return [
+        (message.role, text)
+        for message in messages[:last_user]
+        if message.role in {"user", "assistant"} and (text := _message_text(message)).strip()
+    ]
+
+
 def latest_user_text(messages: list[UIMessage]) -> str:
     # Only the newest user message is the question. Falling back to an earlier
     # one would silently re-ask a previous question when the new one is blank.
@@ -282,7 +300,13 @@ async def stream_chat(
     # arrive as typed data-error parts rather than a dead connection.
     return StreamingResponse(
         _release_when_done(
-            stream_chat_turn(turn.run(thread_id=request.thread_id, question=user_text)),
+            stream_chat_turn(
+                turn.run(
+                    thread_id=request.thread_id,
+                    question=user_text,
+                    history=conversation_history(request.messages),
+                )
+            ),
             release,
         ),
         media_type="text/event-stream",

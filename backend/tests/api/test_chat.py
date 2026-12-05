@@ -495,3 +495,24 @@ async def test_stream_sheds_load_at_capacity(user, store):
     release()
     release()  # idempotent
     assert resources.turn_slots.in_flight == 0
+
+
+def test_conversation_history_excludes_the_latest_question():
+    from app.api.chat import conversation_history
+    from app.chat.schemas import StreamChatRequest
+
+    request = StreamChatRequest.model_validate(
+        {
+            "threadId": "00000000-0000-0000-0000-000000000001",
+            "messages": [
+                {"role": "user", "content": "Apple revenue?"},
+                {"role": "assistant", "parts": [{"type": "text", "text": "$391B"}]},
+                {"role": "assistant", "content": "  "},
+                {"role": "user", "content": "And Microsoft?"},
+            ],
+        }
+    )
+    assert conversation_history(request.messages) == [
+        ("user", "Apple revenue?"),
+        ("assistant", "$391B"),
+    ]
