@@ -26,7 +26,8 @@ def test_cases_cover_routing_retrieval_and_refusal():
     routes = {case["outputs"]["route"] for case in CASES}
     assert routes == {"instant", "direct", "rag"}
     assert any(case["outputs"].get("requires_refusal") for case in CASES)
-    assert len(CASES) == 16
+    assert len(CASES) == 19
+    assert sum(bool(case["outputs"].get("blocked")) for case in CASES) == 3
 
 
 def test_rag_expectation_accepts_either_rag_route():
