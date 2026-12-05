@@ -153,3 +153,82 @@ def test_neighbors_for_all_results_are_read_in_one_query(monkeypatch):
 
     assert len(passages) == 5
     assert batches == [5]
+
+
+def _patch_searches(monkeypatch, results_by_filters, calls):
+    def search(source):
+        def run(session, query, *, limit, filters):
+            calls.append((source, filters))
+            chunks = results_by_filters(filters)
+            return [
+                RankedChunk(chunk=make_chunk(n), rank=i, score=1.0, source=source)
+                for i, n in enumerate(chunks, start=1)
+            ]
+
+        return run
+
+    monkeypatch.setattr("app.retrieval.retriever.semantic_search", search("semantic"))
+    monkeypatch.setattr("app.retrieval.retriever.full_text_search", search("full_text"))
+    monkeypatch.setattr(
+        "app.retrieval.retriever.read_neighbors_for_many",
+        lambda session, chunks, *, window: {c.chunk_id: ([], []) for c in chunks},
+    )
+
+
+class AnyEmbedder:
+    async def embed_query(self, query: str) -> list[float]:
+        return [0.0]
+
+
+def test_empty_filtered_search_relaxes_filters_one_step_at_a_time(monkeypatch):
+    calls = []
+    _patch_searches(monkeypatch, lambda f: [] if f.fiscal_years else [1], calls)
+    retriever = DocumentRetriever(session_factory=fake_session_factory, embedder=AnyEmbedder())
+
+    passages = asyncio.run(
+        retriever.retrieve(
+            "q",
+            top_k=1,
+            candidate_k=5,
+            filters=RetrievalFilters(tickers=("AAPL",), fiscal_years=(2030,)),
+            relax_filters=True,
+        )
+    )
+
+    assert len(passages) == 1
+    semantic = [f for source, f in calls if source == "semantic"]
+    assert [(f.tickers, f.fiscal_years) for f in semantic] == [
+        (("AAPL",), (2030,)),
+        (("AAPL",), ()),
+    ]
+
+
+def test_filters_are_not_relaxed_unless_asked(monkeypatch):
+    calls = []
+    _patch_searches(monkeypatch, lambda f: [], calls)
+    retriever = DocumentRetriever(session_factory=fake_session_factory, embedder=AnyEmbedder())
+    filters = RetrievalFilters(fiscal_years=(2030,))
+    assert asyncio.run(retriever.retrieve("q", top_k=1, candidate_k=5, filters=filters)) == []
+    assert len(calls) == 2
+
+
+def test_reranker_chooses_top_k_from_a_larger_pool(monkeypatch):
+    calls = []
+    _patch_searches(monkeypatch, lambda f: list(range(1, 21)), calls)
+
+    class ReverseReranker:
+        def __init__(self):
+            self.pool = 0
+
+        async def rerank(self, query, passages, *, top_k):
+            self.pool = len(passages)
+            return list(reversed(passages))[:top_k]
+
+    reranker = ReverseReranker()
+    retriever = DocumentRetriever(
+        session_factory=fake_session_factory, embedder=AnyEmbedder(), reranker=reranker
+    )
+    passages = asyncio.run(retriever.retrieve("q", top_k=2, candidate_k=20))
+
+    assert reranker.pool == 8  # top_k * RERANK_POOL_FACTOR
+    assert [p.center.chunk.chunk_index for p in passages] == [8, 7]
