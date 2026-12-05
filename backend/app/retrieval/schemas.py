@@ -68,6 +68,7 @@ class FusedChunk(BaseModel):
     full_text_rank: int | None = None
     semantic_score: float | None = None
     full_text_score: float | None = None
+    rerank_rank: int | None = None
 
 
 class SourcePassage(BaseModel):
