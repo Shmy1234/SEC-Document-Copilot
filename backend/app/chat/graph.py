@@ -38,7 +38,7 @@ from app.chat.memory import Turn, condense, needs_context
 from app.chat.quick_rag import answer_from_passages
 from app.chat.routing import ChatRoute, RouteDecision, instant_response, route_question
 from app.chat.stages import RetrievalError, Stage
-from app.grounding.validator import GroundingValidator
+from app.grounding.validator import GroundingError, GroundingValidator
 from app.guardrails import InputGuard, Moderator, OutputGuard
 from app.guardrails.input import MODERATION_REPLY
 from app.llm.resilience import TRANSIENT_ERRORS, CircuitOpenError
@@ -53,7 +53,7 @@ PREFETCH_CANDIDATE_K = 50
 _RAG_ROUTES = frozenset({"quick_rag", "deep_rag"})
 # Failures of the research loop that a one-pass answer over the same evidence can
 # recover from. Grounding failures are deliberately absent: those fail closed.
-_DEGRADABLE = (ResearchLimitExceeded, CircuitOpenError, *TRANSIENT_ERRORS)
+_DEGRADABLE = (ResearchLimitExceeded, GroundingError, CircuitOpenError, *TRANSIENT_ERRORS)
 
 
 class Retriever(Protocol):
@@ -278,12 +278,15 @@ async def deep_rag(state: TurnState, runtime: Runtime[TurnContext]) -> TurnState
             limits=context.research_limits,
         )
     except _DEGRADABLE as error:
-        if not prefetched:
+        # Answer in one pass from everything already searched: the routing
+        # prefetch plus each planned sub-query's results.
+        evidence = _dedupe([*(prefetched or []), *(p for _, found in planned for p in found)])
+        if not evidence:
             raise
         logger.warning("deep_rag_degraded", reason=type(error).__name__)
         answer = await answer_from_passages(
             state["question"],
-            prefetched,
+            evidence,
             answer_model=context.models.quick_answer,
             grounding_validator=context.grounding_validator,
             report_stage=_stage_reporter(),
@@ -338,6 +341,16 @@ async def approve_plan(state: TurnState, runtime: Runtime[TurnContext]) -> TurnS
 
 def after_approval(state: TurnState) -> str:
     return "quick_rag" if state.get("approval") == "declined" else "deep_rag"
+
+
+def _dedupe(passages: list[SourcePassage]) -> list[SourcePassage]:
+    seen: set[UUID] = set()
+    unique = []
+    for passage in passages:
+        if passage.center.chunk.chunk_id not in seen:
+            seen.add(passage.center.chunk.chunk_id)
+            unique.append(passage)
+    return unique
 
 
 async def _search_plan(
