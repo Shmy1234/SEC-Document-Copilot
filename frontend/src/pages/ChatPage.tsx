@@ -22,7 +22,11 @@ export function ChatPage() {
   const [creating, setCreating] = useState(false)
   const [error, setError] = useState<ErrorDescription | null>(null)
 
-  const running = useSyncExternalStore(chatRegistry.subscribe, chatRegistry.runningThreads)
+  const running = useSyncExternalStore(
+    chatRegistry.subscribe,
+    chatRegistry.runningThreads,
+    chatRegistry.runningThreads,
+  )
 
   // Chats are cached for the whole session, so a different account must never
   // inherit the previous one's threads.
@@ -91,7 +95,7 @@ export function ChatPage() {
   const activeThread = threads.find((thread) => thread.id === threadId)
 
   return (
-    <SidebarProvider>
+    <SidebarProvider className="h-dvh min-h-0 overflow-hidden">
       <AppSidebar
         creating={creating}
         loading={loading}
@@ -100,7 +104,7 @@ export function ChatPage() {
         runningThreadIds={running}
         threads={threads}
       />
-      <SidebarInset className="min-h-svh">
+      <SidebarInset className="min-h-0 overflow-hidden">
         <header className="flex h-12 shrink-0 items-center gap-2 border-b px-3">
           <SidebarTrigger />
           <span className="min-w-0 truncate font-medium">
@@ -108,7 +112,7 @@ export function ChatPage() {
           </span>
         </header>
 
-        {error && threads.length === 0 ? (
+        {error ? (
           <div className="mx-auto w-full max-w-md p-6">
             <ErrorNotice
               description={error.description}
@@ -117,7 +121,9 @@ export function ChatPage() {
               tone={error.tone}
             />
           </div>
-        ) : threadId ? (
+        ) : null}
+
+        {threadId ? (
           // Remounting per thread keeps drafts, citation selection, and history
           // state from leaking across chats. The runs themselves live in the
           // registry, so they survive the unmount.
