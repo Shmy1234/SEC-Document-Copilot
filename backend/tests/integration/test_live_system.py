@@ -30,12 +30,16 @@ def test_live_schema_and_corpus_are_ready():
         missing_embeddings = session.execute(
             text("SELECT COUNT(*) FROM document_chunks WHERE embedding IS NULL")
         ).scalar_one()
-        dimensions = session.execute(
-            text(
-                "SELECT DISTINCT vector_dims(embedding) FROM document_chunks "
-                "WHERE embedding IS NOT NULL"
+        dimensions = (
+            session.execute(
+                text(
+                    "SELECT DISTINCT vector_dims(embedding) FROM document_chunks "
+                    "WHERE embedding IS NOT NULL"
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
 
     assert revision == "0003_atomic_chat_persistence"
     assert documents == 25

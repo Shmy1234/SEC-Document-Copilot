@@ -50,8 +50,10 @@ line-length = 100
 
 [dependency-groups]
 dev = [
-    "docling==2.115.0",
     "ipykernel==7.3.0",
     "pytest==9.1.1",
     "ruff==0.16.0",
+]
+ingest = [
+    "docling==2.115.0",
 ]

@@ -37,8 +37,7 @@ def batch_embedding_inputs(
                 f"{max_batch_tokens} tokens"
             )
         if current and (
-            current_tokens + chunk.token_count > max_batch_tokens
-            or len(current) >= max_batch_items
+            current_tokens + chunk.token_count > max_batch_tokens or len(current) >= max_batch_items
         ):
             batches.append(current)
             current = []

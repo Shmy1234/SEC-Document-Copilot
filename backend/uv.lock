@@ -708,10 +708,12 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
-    { name = "docling" },
     { name = "ipykernel" },
     { name = "pytest" },
     { name = "ruff" },
+]
+ingest = [
+    { name = "docling" },
 ]
 
 [package.metadata]
@@ -737,11 +739,11 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "docling", specifier = "==2.115.0" },
     { name = "ipykernel", specifier = "==7.3.0" },
     { name = "pytest", specifier = "==9.1.1" },
     { name = "ruff", specifier = "==0.16.0" },
 ]
+ingest = [{ name = "docling", specifier = "==2.115.0" }]
 
 [[package]]
 name = "et-xmlfile"

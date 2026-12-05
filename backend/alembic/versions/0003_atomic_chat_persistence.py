@@ -111,7 +111,5 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.execute(
-        "DROP FUNCTION IF EXISTS append_grounded_answer_atomic(uuid, text, jsonb, jsonb)"
-    )
+    op.execute("DROP FUNCTION IF EXISTS append_grounded_answer_atomic(uuid, text, jsonb, jsonb)")
     op.execute("DROP FUNCTION IF EXISTS append_chat_message_atomic(uuid, text, text, jsonb)")

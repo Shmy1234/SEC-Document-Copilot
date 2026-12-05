@@ -78,9 +78,7 @@ SMOKE_CASES = (
         "For Apple and NVIDIA, what do the filings say about supplier concentration or "
         "dependence on third-party manufacturing, and did the wording become more or less "
         "urgent over time?",
-        RetrievalFilters(
-            tickers=("AAPL", "NVDA"), filing_types=TEN_K, fiscal_years=FISCAL_YEARS
-        ),
+        RetrievalFilters(tickers=("AAPL", "NVDA"), filing_types=TEN_K, fiscal_years=FISCAL_YEARS),
     ),
     SmokeCase(
         "ai_cloud_investment",
