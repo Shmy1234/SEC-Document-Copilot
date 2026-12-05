@@ -25,6 +25,8 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run pytest -q -m "not integration"
+      - name: Offline regression evals (guardrails, self-query, cache safety)
+        run: uv run python -m evals.offline --markdown >> "$GITHUB_STEP_SUMMARY"
 
   frontend:
     name: Frontend · lint and build
