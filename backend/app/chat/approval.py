@@ -12,7 +12,7 @@ from dataclasses import dataclass
 
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
-from pydantic import BaseModel, Field
+from pydantic import AliasChoices, BaseModel, Field
 
 from app.assistant.planner import SubQuery
 
@@ -45,6 +45,7 @@ class ApprovalDecision(BaseModel):
     approved: bool
     sub_queries: list[str] | None = Field(
         default=None,
+        validation_alias=AliasChoices("sub_queries", "subQueries"),
         max_length=MAX_EDITED_SUB_QUERIES,
         description="Optional edited plan: the queries to run instead of the proposed ones.",
     )
