@@ -109,7 +109,7 @@ def test_extract_sec_html_reads_item_heading_without_space_after_period():
 
     document = extract_sec_html(source)
 
-    assert document.blocks[-1].section_path == ("ITEM 7.MANAGEMENT'S DISCUSSION AND ANALYSIS",)
+    assert document.blocks[-1].section_path == ("ITEM 7. MANAGEMENT'S DISCUSSION AND ANALYSIS",)
 
 
 def test_extract_sec_html_reads_item_heading_from_layout_table():
@@ -129,7 +129,7 @@ def test_extract_sec_html_reads_item_heading_from_layout_table():
 def test_extract_sec_html_does_not_treat_cross_references_or_contents_as_headings():
     source = """
     <html><body>
-      <div>Item 1A. Risk Factors</div>
+      <div>Item 6. [Reserved]</div><div>Item 1A. Risk Factors</div>
       <table><tr><td>Page</td><td>Item 1. Business</td><td>3</td></tr></table>
       <p>See Item 7 of Part II for details.</p>
       <p>Item 1.5 million units shipped.</p>
@@ -138,4 +138,5 @@ def test_extract_sec_html_does_not_treat_cross_references_or_contents_as_heading
 
     document = extract_sec_html(source)
 
-    assert {block.section_path for block in document.blocks[1:]} == {("Item 1A. Risk Factors",)}
+    assert document.blocks[0].section_path == ("Item 6. [Reserved]",)
+    assert {block.section_path for block in document.blocks[2:]} == {("Item 1A. Risk Factors",)}

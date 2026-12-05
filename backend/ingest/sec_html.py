@@ -8,9 +8,9 @@ from lxml import etree, html
 from ingest.models import DocumentBlock, ExtractedDocument, SourceLocator
 from ingest.table_normalizer import normalize_table_html
 
-# "Item 7. Management's ..." and Alphabet's "ITEM 7.MANAGEMENT'S ..."; a letter
-# must follow, so "Item 1.5 million" is not a heading.
-_ITEM = re.compile(r"^Item\s+\d+[A-Z]?\.\s*(?=[^\W\d_])", re.IGNORECASE)
+# "Item 7. Management's ...", "Item 6. [Reserved]" and Alphabet's
+# "ITEM 7.MANAGEMENT'S ..."; never "Item 1.5 million".
+_ITEM = re.compile(r"^(Item\s+\d+[A-Z]?\.)(?:\s+(?!\d)|(?=[^\W\d_]))", re.IGNORECASE)
 _ITEM_ONLY = re.compile(r"^Item\s+\d+[A-Z]?\.$", re.IGNORECASE)
 _TABLE_LEAD = re.compile(r"\b(?:following|below)\s+table\b", re.IGNORECASE)
 _BLOCK_TAGS = {"p", "div", "h1", "h2", "h3", "h4", "h5", "h6", "table"}
@@ -38,9 +38,13 @@ def _hidden(element) -> bool:
     return hidden_by_ancestor or hidden_metadata_child
 
 
-def is_item_heading(text: str) -> bool:
-    """True for a 10-K item heading such as "Item 1A. Risk Factors"."""
-    return bool(_ITEM.match(text))
+def item_heading(text: str) -> str | None:
+    """The section label for a 10-K item heading such as "Item 1A. Risk Factors",
+    with a space after the item number ("ITEM 1.BUSINESS" -> "ITEM 1. BUSINESS");
+    None for any other text."""
+    if not _ITEM.match(text):
+        return None
+    return _ITEM.sub(r"\1 ", text, count=1)
 
 
 def _units(text: str) -> str | None:
@@ -90,8 +94,8 @@ def extract_sec_html(source: str | bytes) -> ExtractedDocument:
                 recent_text[-1] = combined
                 pending_item_index = None
                 continue
-            if is_item_heading(text):
-                section = text
+            if label := item_heading(text):
+                section = label
             recent_text.append(text)
             recent_text = recent_text[-3:]
             blocks.append(
@@ -123,8 +127,8 @@ def extract_sec_html(source: str | bytes) -> ExtractedDocument:
         )
         if table is None:
             text = _table_text(element)
-            if is_item_heading(text):  # Amazon lays item headings out as tables
-                section = text
+            if label := item_heading(text):  # Amazon lays item headings out as tables
+                section = label
             if text:
                 blocks.append(
                     DocumentBlock(
