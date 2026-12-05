@@ -40,3 +40,14 @@ def test_classification_counts_false_positives() -> None:
     assert result["precision"] == pytest.approx(0.5)
     assert result["recall"] == pytest.approx(0.5)
     assert result["false_positives"] == 1
+
+
+def test_retrieval_relevance_needs_company_and_every_keyword_group() -> None:
+    import importlib
+
+    module = importlib.import_module("evals.retrieval_eval")
+    case = {"tickers": ["AMZN"], "keywords": [["aws"], ["operating income"]]}
+    assert module.is_relevant("AWS operating income rose", "AMZN", case)
+    assert not module.is_relevant("AWS operating income rose", "MSFT", case)
+    assert not module.is_relevant("AWS sales rose", "AMZN", case)
+    assert len(module.GOLDEN) >= 20

@@ -40,6 +40,10 @@ class DocumentRetriever:
         self._embedder = embedder
         self._reranker = reranker
 
+    @property
+    def embedder(self) -> QueryEmbedder:
+        return self._embedder
+
     async def retrieve(
         self,
         query: str,
