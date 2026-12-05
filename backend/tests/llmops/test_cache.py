@@ -140,3 +140,15 @@ def test_re_putting_a_question_replaces_it_and_capacity_is_bounded() -> None:
 
     asyncio.run(run())
     assert len(cache) == 1
+
+
+def test_fiscal_year_spellings_share_a_cache_entry() -> None:
+    cache = SemanticAnswerCache(
+        VectorEmbedder({"MSFT cloud FY24": SAME, "MSFT cloud fiscal 2024": SAME})
+    )
+
+    async def run():
+        await cache.put("MSFT cloud FY24", "quick_rag", ANSWER)
+        return await cache.get("MSFT cloud fiscal 2024")
+
+    assert asyncio.run(run()) is not None
