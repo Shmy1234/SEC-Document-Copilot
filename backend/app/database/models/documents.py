@@ -2,7 +2,7 @@ import uuid
 from datetime import date, datetime
 from typing import Any
 
-from pgvector.sqlalchemy import Vector
+from pgvector.sqlalchemy import HALFVEC
 from sqlalchemy import (
     Computed,
     Date,
@@ -85,7 +85,7 @@ class DocumentChunk(Base):
             "ix_document_chunks_embedding_hnsw",
             "embedding",
             postgresql_using="hnsw",
-            postgresql_ops={"embedding": "vector_cosine_ops"},
+            postgresql_ops={"embedding": "halfvec_cosine_ops"},
         ),
         Index(
             "ix_document_chunks_search_vector_gin",
@@ -113,7 +113,7 @@ class DocumentChunk(Base):
     text: Mapped[str] = mapped_column(Text)
     token_count: Mapped[int] = mapped_column(Integer)
     chunk_metadata: Mapped[dict[str, Any]] = mapped_column("metadata", JSONB, server_default="{}")
-    embedding: Mapped[list[float] | None] = mapped_column(Vector(1536))
+    embedding: Mapped[list[float] | None] = mapped_column(HALFVEC(1536))
     search_vector: Mapped[str] = mapped_column(
         TSVECTOR,
         Computed("to_tsvector('english', text)", persisted=True),
