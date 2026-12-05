@@ -145,7 +145,7 @@ export function Hero() {
             and bottom edge: copy pinned to the top, actions to the bottom. */}
         <div className="flex flex-col justify-between gap-8">
           <p className="text-lg leading-relaxed text-muted-foreground lg:text-xl">
-            Document Copilot answers questions about SEC filings from massive corporations like NVIDIA, AMD, and Intel, etc. 
+            Document Copilot answers questions about the 10-K filings of Apple, Microsoft, NVIDIA, Alphabet, and Amazon from fiscal 2021 to 2025. 
             Built for the part of the job where you have to defend your answer from the reviewer. 
             Quickly get the passage you need to defend your answer. 
             Sign in to run it against the corpus. See how it works below. 
