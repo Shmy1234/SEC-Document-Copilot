@@ -59,7 +59,7 @@ Every topic below is implemented in code, covered by tests, and, where it change
 | | Spend tracking | Callback counts tokens and USD for every model call in a turn | `app/llmops/usage.py` |
 | | Caching | Embedding LRU with single-flight; semantic answer cache keyed by meaning **and** company/year/numbers | `app/llmops/cache.py` |
 | | Traffic spikes | Per-user token bucket (429 + Retry-After) and in-flight cap (503 load shedding) | `app/llmops/rate_limit.py` |
-| | Fine-tuning | Router distilled into a fine-tuned small model: labeled data, stratified SFT split, training job, held-out comparison, shipped behind a fallback | `finetune/` |
+| | Fine-tuning | Router distillation experiment, **not run yet**: labeled data, stratified SFT split, training script and held-out comparison are built; a trained router can be switched in behind a fallback | `finetune/` |
 | | Regression gates | Offline eval suites gated by thresholds on every PR | `evals/offline.py`, `.github/workflows/ci.yml` |
 | | Document access | Supabase JWT auth, row-level security, ownership checks before any model call | `app/auth/`, `alembic/versions/` |
 
@@ -246,7 +246,7 @@ After the LangGraph migration I ran three **Codex** agents in parallel, each in 
 
 ### Fine-tuning experiment
 
-The router runs on every turn and picks one of three routes, which makes it the natural place to distill. `backend/finetune/` holds 60 labeled questions, a stratified SFT split built from the production prompt, a training script and a held-out comparison (accuracy, macro-F1, unsafe-direct count, latency). A fine-tuned router ships behind `OPENAI_ROUTER_MODEL` with the prompted model as fallback. See [`backend/finetune/README.md`](backend/finetune/README.md).
+The router runs on every turn and picks one of three routes, which makes it the natural place to distill. `backend/finetune/` holds 60 labeled questions, a stratified SFT split built from the production prompt, a training script and a held-out comparison (accuracy, macro-F1, unsafe-direct count, latency). **Status: not run yet**, so there are no results to report. Once trained, a router plugs in through `OPENAI_ROUTER_MODEL`, with the prompted model as fallback. See [`backend/finetune/README.md`](backend/finetune/README.md).
 
 ---
 
