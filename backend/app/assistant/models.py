@@ -53,6 +53,7 @@ def build_chat_models(settings: Settings) -> ChatModels:
         "fast": settings.OPENAI_FAST_MODEL,
         "chat": settings.OPENAI_CHAT_MODEL,
         "fallback": settings.OPENAI_FALLBACK_MODEL,
+        "router": settings.OPENAI_ROUTER_MODEL,
     }
     models = {role: _chat_model(settings, name) for role, name in names.items() if name}
     breakers: dict[str, CircuitBreaker] = {}
@@ -80,8 +81,18 @@ def build_chat_models(settings: Settings) -> ChatModels:
             stop_after_attempt=2,
         )
 
+    if "router" in models:
+        # A distilled router answers first; the prompted fast model backs it up.
+        route = resilient(
+            route_shape(models["router"]),
+            route_shape(models["fast"]),
+            breaker=breaker(names["router"]),
+        )
+    else:
+        route = build("fast", route_shape)
+
     return ChatModels(
-        route=build("fast", route_shape),
+        route=route,
         quick_answer=build("fast", lambda m: m.with_structured_output(AgentAnswer)),
         # tool_choice="any" makes every step a tool call, so the run always ends
         # through submit_answer with a structured answer.
