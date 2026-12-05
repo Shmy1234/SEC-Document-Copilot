@@ -52,7 +52,7 @@ class Settings(BaseSettings):
     @field_validator("OPENAI_CHAT_MODEL", "OPENAI_FAST_MODEL", "OPENAI_FALLBACK_MODEL")
     @classmethod
     def require_openai_chat_model(cls, value: str | None) -> str | None:
-        if value is None:
+        if value is None or not value.strip():
             return None
         if not value.startswith("openai:") or not value.removeprefix("openai:"):
             raise ValueError("must start with 'openai:' and include a model name")

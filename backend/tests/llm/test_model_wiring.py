@@ -37,3 +37,7 @@ def test_no_self_fallback_when_one_model_serves_every_role() -> None:
 def test_explicit_fallback_model_must_be_an_openai_model() -> None:
     with pytest.raises(ValueError):
         _settings(OPENAI_FALLBACK_MODEL="gpt-4o")
+
+
+def test_blank_fallback_model_means_unset() -> None:
+    assert _settings(OPENAI_FALLBACK_MODEL="  ").OPENAI_FALLBACK_MODEL is None
