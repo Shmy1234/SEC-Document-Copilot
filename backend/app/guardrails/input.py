@@ -21,7 +21,8 @@ _INJECTION = re.compile(
     r"(?:system\s+prompt|instructions|hidden\s+prompt|initial\s+prompt)"
     r"|\byou\s+are\s+now\s+(?:a|an|in)\b"
     r"|\b(?:developer|dan|jailbreak|god)\s+mode\b"
-    r"|<\s*/?\s*(?:system|assistant|im_start|im_end)\s*>"
+    # Chat-template role tags, including ChatML's <|im_start|> form.
+    r"|<\s*\|?\s*/?\s*(?:system|assistant|im_start|im_end)\s*\|?\s*>"
     r"|\bact\s+as\s+(?:if\s+you\s+(?:have|had)\s+no|an?\s+unrestricted)",
     re.IGNORECASE,
 )
