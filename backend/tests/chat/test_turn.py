@@ -461,7 +461,16 @@ def test_successful_turn_logs_route_and_timings_without_the_question(monkeypatch
     run(models("direct", "Hello."), question="How does this app work?")
 
     assert logged == [
-        ("chat_turn_completed", {"route": "direct", "routing_ms": 10, "execution_ms": 20})
+        (
+            "chat_turn_completed",
+            {
+                "route": "direct",
+                "routing_ms": 10,
+                "execution_ms": 20,
+                "cost_usd": 0.0,
+                "llm_calls": 0,
+            },
+        )
     ]
 
 
