@@ -86,3 +86,18 @@ def test_tracer_targets_the_configured_langsmith_project():
         api_key="lsv2-test", api_url="https://api.smith.langchain.com"
     )
     assert tracer.client is client_type.return_value
+
+
+def test_build_reranker_follows_the_reranker_setting():
+    from types import SimpleNamespace
+
+    from app.resources import build_reranker
+    from app.retrieval.rerank import CrossEncoderReranker, LLMReranker
+
+    models = SimpleNamespace(rerank=object())
+    assert isinstance(build_reranker(SimpleNamespace(RERANKER="llm"), models), LLMReranker)
+    cross = build_reranker(
+        SimpleNamespace(RERANKER="cross_encoder", CROSS_ENCODER_MODEL="m"), models
+    )
+    assert isinstance(cross, CrossEncoderReranker)
+    assert build_reranker(SimpleNamespace(RERANKER="none"), models) is None

@@ -1,3 +1,4 @@
+from typing import Literal
 from urllib.parse import urlparse
 
 from pydantic import computed_field, field_validator, model_validator
@@ -26,6 +27,12 @@ class Settings(BaseSettings):
     OPENAI_EMBEDDING_DIMENSIONS: int = 1536
     # Adds an OpenAI moderation call to every turn's input guard (fails open).
     GUARDRAILS_MODERATION: bool = False
+    # Second-stage reranker: "llm" (listwise, fast model), "cross_encoder" (local
+    # bge-reranker, needs the rerank extra) or "none" (hybrid RRF order only).
+    RERANKER: Literal["llm", "cross_encoder", "none"] = "llm"
+    CROSS_ENCODER_MODEL: str = "BAAI/bge-reranker-base"
+    # Decompose deep-research questions into parallel sub-query searches.
+    AGENTIC_PLANNING: bool = True
     ALLOWED_ORIGINS: str = "http://localhost:5173"
     # LangSmith reads these from os.environ itself; they are mirrored here and the
     # tracer is built explicitly from them so .env values are honoured.

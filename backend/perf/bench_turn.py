@@ -219,7 +219,7 @@ async def offline_app(models: Models, retriever: Retriever, store: Store):
     engine, factory, openai, supabase = Mock(), Mock(), Mock(close=AsyncMock()), Mock()
     factory.side_effect = AssertionError("the fake retriever must not open a DB session")
 
-    def build_retriever(*, session_factory, embedder):
+    def build_retriever(*, session_factory, embedder, reranker=None):
         adapters.append((session_factory, embedder._client))
         return retriever
 
@@ -247,7 +247,7 @@ async def offline_app(models: Models, retriever: Retriever, store: Store):
                 patch.object(chat_api, "ChatStore", return_value=store)
             )
             stack.enter_context(
-                patch.object(chat_api, "DocumentRetriever", side_effect=build_retriever)
+                patch("app.resources.DocumentRetriever", side_effect=build_retriever)
             )
             app.dependency_overrides.clear()
             try:

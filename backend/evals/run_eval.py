@@ -21,8 +21,6 @@ from app.chat.graph import TurnContext, turn_graph
 from app.chat.stages import error_code_for
 from app.config import settings
 from app.resources import build_resources
-from app.retrieval.embeddings import OpenAIQueryEmbedder
-from app.retrieval.retriever import DocumentRetriever
 from evals.cases import CASES
 from evals.scoring import EVALUATORS, summarize
 
@@ -153,10 +151,7 @@ async def main() -> None:
     try:
         context = TurnContext(
             models=resources.models,
-            retriever=DocumentRetriever(
-                session_factory=resources.session_factory,
-                embedder=OpenAIQueryEmbedder(resources.openai),
-            ),
+            retriever=resources.retriever,
         )
         judge = judge_evaluator() if args.judge else None
         if args.langsmith:
