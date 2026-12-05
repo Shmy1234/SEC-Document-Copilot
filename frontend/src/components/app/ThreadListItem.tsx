@@ -11,7 +11,7 @@ import {
   AlertDialogFooter,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { SidebarMenuAction, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar'
+import { SidebarMenuAction, SidebarMenuButton, SidebarMenuItem, useSidebar } from '@/components/ui/sidebar'
 import type { ChatThread } from '@/lib/chat-api'
 
 type ThreadListItemProps = {
@@ -23,11 +23,12 @@ type ThreadListItemProps = {
 
 export function ThreadListItem({ thread, active, running, onDelete }: ThreadListItemProps) {
   const [confirming, setConfirming] = useState(false)
+  const { setOpenMobile } = useSidebar()
   const title = thread.title || 'New chat'
 
   return (
     <SidebarMenuItem>
-      <SidebarMenuButton isActive={active} render={<Link to={`/app/chats/${thread.id}`} />}>
+      <SidebarMenuButton isActive={active} onClick={() => setOpenMobile(false)} render={<Link to={`/app/chats/${thread.id}`} />}>
         {/* The parent only truncates its last span, so the title owns both
             truncation and the shrinking that keeps the dot in view. */}
         <span className="min-w-0 flex-1 truncate">{title}</span>

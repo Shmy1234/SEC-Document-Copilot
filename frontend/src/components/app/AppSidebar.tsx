@@ -1,6 +1,6 @@
 import { MessageSquarePlus, Search } from 'lucide-react'
-import { useMemo, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
+import { useLocation, useParams } from 'react-router-dom'
 
 import { ThreadListItem } from '@/components/app/ThreadListItem'
 import { UserMenu } from '@/components/app/UserMenu'
@@ -43,7 +43,12 @@ export function AppSidebar({
   onDeleteThread,
 }: AppSidebarProps) {
   const { threadId } = useParams()
-  const { state } = useSidebar()
+  const { state, setOpenMobile } = useSidebar()
+  const location = useLocation()
+
+  useEffect(() => {
+    setOpenMobile(false)
+  }, [location.key, setOpenMobile])
   const [query, setQuery] = useState('')
   const collapsed = state === 'collapsed'
 
