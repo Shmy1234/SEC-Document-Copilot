@@ -3,6 +3,9 @@
 Each role is a runnable over a message list so the turn graph never depends on a
 provider class. Production builds them from ChatOpenAI; tests pass
 RunnableLambdas that return scripted outputs.
+
+Every role sits behind a per-model circuit breaker with a fallback model (see
+app/llm/resilience.py), so one provider outage degrades quality, not uptime.
 """
 
 from dataclasses import dataclass
@@ -17,6 +20,7 @@ from app.assistant.outputs import AgentAnswer
 from app.assistant.tools import RESEARCH_TOOL_SPECS
 from app.chat.routing import ModelRouteDecision
 from app.config import Settings
+from app.llm.resilience import CircuitBreaker, resilient
 
 Messages = list[BaseMessage]
 
@@ -38,17 +42,41 @@ def _chat_model(settings: Settings, model: str) -> ChatOpenAI:
 
 
 def build_chat_models(settings: Settings) -> ChatModels:
-    fast = _chat_model(settings, settings.OPENAI_FAST_MODEL)
-    chat = _chat_model(settings, settings.OPENAI_CHAT_MODEL)
-    return ChatModels(
-        # One retry when the model returns a decision that fails validation,
-        # matching the old agent's single output retry.
-        route=fast.with_structured_output(ModelRouteDecision).with_retry(
+    names = {
+        "fast": settings.OPENAI_FAST_MODEL,
+        "chat": settings.OPENAI_CHAT_MODEL,
+        "fallback": settings.OPENAI_FALLBACK_MODEL,
+    }
+    models = {role: _chat_model(settings, name) for role, name in names.items() if name}
+    breakers: dict[str, CircuitBreaker] = {}
+
+    def breaker(name: str) -> CircuitBreaker:
+        # One breaker per model, shared by every role that calls it.
+        return breakers.setdefault(name, CircuitBreaker(name))
+
+    def backup_for(role: str) -> str | None:
+        backup = "fallback" if "fallback" in models else ("chat" if role == "fast" else "fast")
+        return backup if names[backup] != names[role] else None
+
+    def build(role: str, shape) -> object:
+        backup = backup_for(role)
+        return resilient(
+            shape(models[role]),
+            shape(models[backup]) if backup else None,
+            breaker=breaker(names[role]),
+        )
+
+    def route_shape(model: ChatOpenAI):
+        # One retry when the model returns a decision that fails validation.
+        return model.with_structured_output(ModelRouteDecision).with_retry(
             retry_if_exception_type=(ValidationError, OutputParserException),
             stop_after_attempt=2,
-        ),
-        quick_answer=fast.with_structured_output(AgentAnswer),
+        )
+
+    return ChatModels(
+        route=build("fast", route_shape),
+        quick_answer=build("fast", lambda m: m.with_structured_output(AgentAnswer)),
         # tool_choice="any" makes every step a tool call, so the run always ends
         # through submit_answer with a structured answer.
-        research=chat.bind_tools(RESEARCH_TOOL_SPECS, tool_choice="any"),
+        research=build("chat", lambda m: m.bind_tools(RESEARCH_TOOL_SPECS, tool_choice="any")),
     )

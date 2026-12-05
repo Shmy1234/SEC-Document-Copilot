@@ -19,6 +19,9 @@ class Settings(BaseSettings):
     OPENAI_API_KEY: str
     OPENAI_CHAT_MODEL: str
     OPENAI_FAST_MODEL: str
+    # Used when a primary model times out, rate-limits or its circuit is open.
+    # Unset: the chat and fast models back each other up.
+    OPENAI_FALLBACK_MODEL: str | None = None
     OPENAI_EMBEDDING_MODEL: str = "text-embedding-3-small"
     OPENAI_EMBEDDING_DIMENSIONS: int = 1536
     ALLOWED_ORIGINS: str = "http://localhost:5173"
@@ -46,9 +49,11 @@ class Settings(BaseSettings):
             raise ValueError("must not be empty")
         return stripped
 
-    @field_validator("OPENAI_CHAT_MODEL", "OPENAI_FAST_MODEL")
+    @field_validator("OPENAI_CHAT_MODEL", "OPENAI_FAST_MODEL", "OPENAI_FALLBACK_MODEL")
     @classmethod
-    def require_openai_chat_model(cls, value: str) -> str:
+    def require_openai_chat_model(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
         if not value.startswith("openai:") or not value.removeprefix("openai:"):
             raise ValueError("must start with 'openai:' and include a model name")
         return value
