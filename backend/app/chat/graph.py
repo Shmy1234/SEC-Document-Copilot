@@ -1,7 +1,7 @@
 """The chat turn as a LangGraph state graph: guard, route, answer, guard again.
 
     guard_input ─┬─ blocked ─────────────────────────────────────────────────┐
-                 └─ lookup_cache ─┬─ hit ─▶ END                                  │
+                 └─ contextualize ─▶ lookup_cache ─┬─ hit ─▶ END                                  │
                                   └─ choose_route ─┬─ instant / direct ─▶ reply_directly ─┤
                                                    ├─ quick_rag ────────▶ quick_rag   ────┼─▶ guard_output
                                                    └─ deep_rag ─────────▶ deep_rag    ────┘
@@ -31,6 +31,7 @@ from app.assistant.models import ChatModels
 from app.assistant.outputs import GroundedAnswer
 from app.assistant.planner import SubQuery, plan_research
 from app.assistant.tools import SearchFilingsArgs
+from app.chat.memory import Turn, condense, needs_context
 from app.chat.quick_rag import answer_from_passages
 from app.chat.routing import ChatRoute, RouteDecision, instant_response, route_question
 from app.chat.stages import RetrievalError, Stage
@@ -76,6 +77,8 @@ class TurnContext:
 
 class TurnState(TypedDict, total=False):
     question: str
+    history: list[Turn]
+    standalone_question: str
     route: ChatRoute
     reply: str | None
     prefetched: list[SourcePassage] | None
@@ -108,7 +111,24 @@ async def guard_input(state: TurnState, runtime: Runtime[TurnContext]) -> TurnSt
 
 
 def after_input_guard(state: TurnState) -> str:
-    return "guard_output" if "answer" in state else "lookup_cache"
+    return "guard_output" if "answer" in state else "contextualize"
+
+
+async def contextualize(state: TurnState, runtime: Runtime[TurnContext]) -> TurnState:
+    model = runtime.context.models.condense
+    history = state.get("history") or []
+    question = state["question"]
+    if model is None or not needs_context(question, history):
+        return {}
+    standalone = await condense(question, history, model)
+    if standalone == question:
+        return {}
+    # Re-guard the rewrite: it is model output that now drives search.
+    verdict = runtime.context.input_guard.check(standalone)
+    if verdict.blocked:
+        return {}
+    logger.info("question_condensed")
+    return {"question": verdict.text, "standalone_question": verdict.text}
 
 
 async def lookup_cache(state: TurnState, runtime: Runtime[TurnContext]) -> TurnState:
@@ -321,13 +341,15 @@ def build_turn_graph():
     graph = StateGraph(TurnState, context_schema=TurnContext)
     graph.add_node("guard_input", guard_input)
     graph.add_node("guard_output", guard_output)
+    graph.add_node("contextualize", contextualize)
     graph.add_node("lookup_cache", lookup_cache)
     graph.add_node("choose_route", choose_route)
     graph.add_node("reply_directly", reply_directly)
     graph.add_node("quick_rag", quick_rag)
     graph.add_node("deep_rag", deep_rag)
     graph.add_edge(START, "guard_input")
-    graph.add_conditional_edges("guard_input", after_input_guard, ["lookup_cache", "guard_output"])
+    graph.add_conditional_edges("guard_input", after_input_guard, ["contextualize", "guard_output"])
+    graph.add_edge("contextualize", "lookup_cache")
     graph.add_conditional_edges("lookup_cache", after_cache, ["choose_route", END])
     graph.add_conditional_edges(
         "choose_route", pick_route, ["reply_directly", "quick_rag", "deep_rag"]

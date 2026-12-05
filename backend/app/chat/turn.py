@@ -77,6 +77,7 @@ class ChatTurn:
         *,
         thread_id: UUID,
         question: str,
+        history: list[tuple[str, str]] | None = None,
     ) -> AsyncIterator[TurnEvent]:
         await self._store.append_message(thread_id, "user", question, {"phase": 8})
 
@@ -88,7 +89,7 @@ class ChatTurn:
             observed: dict[str, object] = {}
             tracker = UsageTracker()
             async for part in turn_graph.astream(
-                {"question": question},
+                {"question": question, "history": history or []},
                 context=self._context,
                 config={
                     "callbacks": [*self._callbacks, tracker],
@@ -116,6 +117,8 @@ class ChatTurn:
                         observed["guardrails"] = update["guard_findings"]
                     if update.get("degraded"):
                         observed["degraded"] = True
+                    if update.get("standalone_question"):
+                        observed["standalone_question"] = update["standalone_question"]
                     if update.get("cache_hit"):
                         observed["cache_hit"] = True
             finished = self._clock()
