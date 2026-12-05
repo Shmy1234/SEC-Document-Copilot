@@ -41,6 +41,10 @@ class Settings(BaseSettings):
     RATE_LIMIT_PER_MINUTE: float = 20
     RATE_LIMIT_BURST: int = 5
     MAX_CONCURRENT_TURNS: int = 32
+    # Human-in-the-loop: pause deep research whose plan has at least this many
+    # searches until an analyst approves, edits or declines it.
+    REQUIRE_RESEARCH_APPROVAL: bool = False
+    APPROVAL_MIN_SUB_QUERIES: int = 3
     ALLOWED_ORIGINS: str = "http://localhost:5173"
     # LangSmith reads these from os.environ itself; they are mirrored here and the
     # tracer is built explicitly from them so .env values are honoured.
