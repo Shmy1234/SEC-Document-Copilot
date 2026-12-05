@@ -200,6 +200,15 @@ The first run of these suites **found two real bugs**: ChatML `<|im_start|>` tag
 
 `uv run python -m evals.retrieval_eval --rerankers none,llm,cross_encoder [--self-query]` runs 20 golden queries across all five companies against the live index and reports **hit@1, hit@5, MRR, nDCG@10 and p50/p95 latency** per configuration, so reranking and filtering are kept only if they earn their latency. Results are written to `backend/evals/results/retrieval.md`.
 
+Measured on the full corpus (25 filings, 33,701 chunks, Supabase free tier):
+
+| Config | hit@1 | hit@5 | MRR | nDCG@10 | p50 | p95 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Hybrid (pgvector + FTS, RRF) | 0.70 | 0.90 | 0.79 | 0.85 | 617 ms | 1.0 s |
+| Hybrid + LLM listwise rerank | **0.85** | **1.00** | **0.90** | **0.94** | 2.2 s | 2.9 s |
+
+Reranking earns its latency: +15 points of hit@1 and every golden passage in the top 5.
+
 ### LangSmith evals
 
 `backend/evals/` runs the real turn graph against live services and scores each answer:
@@ -258,6 +267,9 @@ Profiling the request path turned up the following. Each fix has a test or bench
 | Paraphrased questions re-ran the whole pipeline | Semantic answer cache with a metadata-safe key | Cache hit skips routing, retrieval and generation |
 | Neighbour chunks fetched for candidates the reranker would discard | Rerank first, then read neighbours for the final top-k only | Fewer DB reads per search |
 | Multi-part questions searched one sub-question per model step | Planner fans sub-queries out in parallel | N serial agent steps → 1 parallel step |
+| LLM reranking took **14.3 s** p50: the fast model (`gpt-5-mini`) reasoned at default effort before ranking | Per-role reasoning effort: `minimal` for routing, planning, reranking and condensing; `low` for answers | Reranked retrieval **14.3 s → 2.2 s** (6.4×), same hit@5 |
+| Every retrieval query paid three network round trips (pre-ping, `BEGIN`, `ROLLBACK`) to a remote Supabase region | Read-only autocommit pool with keepalives and recycling for retrieval; writes keep transactions | One query 308 → 78 ms; hybrid search **1.4 s → 617 ms** |
+| 1536-d float32 embeddings plus HNSW put the database at 536 MB, over the 500 MB free tier | Migrated to pgvector `halfvec` (float16) and rebuilt HNSW | **536 → 302 MB**, index 207 → 113 MB, quality unchanged |
 | Retriever and reranker built per request; docling (torch) needed to boot the API | Built once in the lifespan; ingest dependencies moved to an optional group | Lean API installs and test runs |
 
 ---
@@ -371,6 +383,8 @@ All optional; defaults shown. See `backend/.env.example`.
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `OPENAI_FALLBACK_MODEL` | unset | Model used when a primary times out, rate-limits or its circuit is open (unset: chat and fast models back each other up). |
+| `OPENAI_FAST_REASONING_EFFORT` | `minimal` | Reasoning effort for the fast model's roles (routing, planning, reranking, condensing). Ignored by non-reasoning models. |
+| `OPENAI_CHAT_REASONING_EFFORT` | `low` | Reasoning effort for the answering model. |
 | `RERANKER` | `llm` | `llm`, `cross_encoder` (install `uv sync --group rerank`) or `none`. |
 | `AGENTIC_PLANNING` | `true` | Decompose deep-research questions into parallel sub-query searches. |
 | `GUARDRAILS_MODERATION` | `false` | Add an OpenAI moderation call to the input guard. |
