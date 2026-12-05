@@ -1,5 +1,6 @@
 import asyncio
 import json
+from uuid import UUID
 
 from app.assistant.outputs import GroundedAnswer
 from app.chat.stages import RetrievalError
@@ -39,7 +40,8 @@ def test_answer_is_chunked_into_text_deltas_followed_by_citations_and_finish():
     parts = collect(scripted(AnswerEvent(answer)))
     kinds = [p["type"] for p in payloads(parts)]
 
-    assert parts[0] == 'data: {"type": "start", "messageId": "assistant-message"}\n\n'
+    assert payloads(parts)[0]["type"] == "start"
+    UUID(payloads(parts)[0]["messageId"])
     assert kinds[1] == "text-start"
     deltas = [p["delta"] for p in payloads(parts) if p["type"] == "text-delta"]
     assert "".join(deltas) == answer.answer
@@ -159,7 +161,9 @@ def test_stream_opens_before_slow_turn_work_completes():
         await stream.aclose()
         return first
 
-    assert asyncio.run(verify()) == 'data: {"type": "start", "messageId": "assistant-message"}\n\n'
+    first = payloads([asyncio.run(verify())])[0]
+    assert first["type"] == "start"
+    UUID(first["messageId"])
 
 
 def test_early_answer_text_arrives_before_later_work_finishes():
@@ -200,3 +204,12 @@ def test_failure_after_early_text_finishes_with_typed_error():
     assert any('"text-delta"' in part for part in parts)
     assert '"code": "processing_failed"' in parts[-2]
     assert parts[-1] == FINISH_ERROR
+
+
+def test_saved_message_id_precedes_citations():
+    parts = payloads(collect(scripted(AnswerEvent(GroundedAnswer(answer="Saved."), "saved-id"))))
+    metadata = next(part for part in parts if part["type"] == "message-metadata")
+    assert metadata["messageMetadata"] == {"savedId": "saved-id"}
+    assert parts.index(metadata) < next(
+        i for i, part in enumerate(parts) if part["type"] == "data-citations"
+    )
