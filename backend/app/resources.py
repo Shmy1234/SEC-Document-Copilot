@@ -22,6 +22,7 @@ from app.database.engine import create_database_engine, create_session_factory
 from app.database.supabase import create_service_role_client
 from app.guardrails import Moderator, OpenAIModerator
 from app.llmops.cache import CachedQueryEmbedder, SemanticAnswerCache
+from app.llmops.rate_limit import ConcurrencyLimiter, TokenBucketLimiter
 from app.retrieval.embeddings import OpenAIQueryEmbedder
 from app.retrieval.rerank import CrossEncoderReranker, LLMReranker, Reranker
 from app.retrieval.retriever import DocumentRetriever
@@ -40,6 +41,8 @@ class Resources:
     moderator: Moderator | None = None
     retriever: DocumentRetriever | None = None
     answer_cache: SemanticAnswerCache | None = None
+    rate_limiter: TokenBucketLimiter | None = None
+    turn_slots: ConcurrencyLimiter | None = None
 
     @property
     def callbacks(self) -> list[LangChainTracer]:
@@ -81,6 +84,10 @@ def build_resources(settings: Settings) -> Resources:
         ),
         models=models,
         tracer=build_tracer(settings),
+        rate_limiter=TokenBucketLimiter(
+            per_minute=settings.RATE_LIMIT_PER_MINUTE, burst=settings.RATE_LIMIT_BURST
+        ),
+        turn_slots=ConcurrencyLimiter(settings.MAX_CONCURRENT_TURNS),
         answer_cache=(
             SemanticAnswerCache(
                 embedder,

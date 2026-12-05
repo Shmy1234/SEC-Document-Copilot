@@ -235,6 +235,8 @@ async def offline_app(models: Models, retriever: Retriever, store: Store):
                 "create_service_role_client": supabase,
                 "build_chat_models": models.models,
                 "build_tracer": None,
+                # Benchmarks fire bursts from one user; per-user limits would 429 them.
+                "TokenBucketLimiter": None,
             }.items():
                 builders[name] = stack.enter_context(
                     patch(f"app.resources.{name}", return_value=result)

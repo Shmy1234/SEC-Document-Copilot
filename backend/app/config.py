@@ -37,6 +37,10 @@ class Settings(BaseSettings):
     SEMANTIC_CACHE: bool = True
     SEMANTIC_CACHE_THRESHOLD: float = 0.95
     SEMANTIC_CACHE_TTL_SECONDS: int = 3600
+    # Traffic control for /chat/stream.
+    RATE_LIMIT_PER_MINUTE: float = 20
+    RATE_LIMIT_BURST: int = 5
+    MAX_CONCURRENT_TURNS: int = 32
     ALLOWED_ORIGINS: str = "http://localhost:5173"
     # LangSmith reads these from os.environ itself; they are mirrored here and the
     # tracer is built explicitly from them so .env values are honoured.
