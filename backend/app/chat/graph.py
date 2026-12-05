@@ -1,9 +1,10 @@
 """The chat turn as a LangGraph state graph: guard, route, answer, guard again.
 
-    guard_input ─┬─ blocked ──────────────────────────────────────────┐
-                 └─ choose_route ─┬─ instant / direct ─▶ reply_directly ─┤
-                                  ├─ quick_rag ────────▶ quick_rag   ────┼─▶ guard_output
-                                  └─ deep_rag ─────────▶ deep_rag    ────┘
+    guard_input ─┬─ blocked ─────────────────────────────────────────────────┐
+                 └─ lookup_cache ─┬─ hit ─▶ END                                  │
+                                  └─ choose_route ─┬─ instant / direct ─▶ reply_directly ─┤
+                                                   ├─ quick_rag ────────▶ quick_rag   ────┼─▶ guard_output
+                                                   └─ deep_rag ─────────▶ deep_rag    ────┘
 
 quick_rag answers from the prefetched passages in one model call; deep_rag runs
 the tool-calling research loop and, if the model fails or blows its budget,
@@ -37,6 +38,7 @@ from app.grounding.validator import GroundingValidator
 from app.guardrails import InputGuard, Moderator, OutputGuard
 from app.guardrails.input import MODERATION_REPLY
 from app.llm.resilience import TRANSIENT_ERRORS, CircuitOpenError
+from app.llmops.cache import SemanticAnswerCache
 from app.retrieval.query_analysis import extract_filters
 from app.retrieval.schemas import ChunkReference, SourcePassage
 
@@ -69,6 +71,7 @@ class TurnContext:
     input_guard: InputGuard = field(default_factory=InputGuard)
     output_guard: OutputGuard = field(default_factory=OutputGuard)
     moderator: Moderator | None = None
+    answer_cache: SemanticAnswerCache | None = None
 
 
 class TurnState(TypedDict, total=False):
@@ -80,6 +83,7 @@ class TurnState(TypedDict, total=False):
     answer: GroundedAnswer
     guard_findings: list[str]
     degraded: bool
+    cache_hit: bool
 
 
 def _publish_stage(stage: Stage) -> None:
@@ -104,7 +108,23 @@ async def guard_input(state: TurnState, runtime: Runtime[TurnContext]) -> TurnSt
 
 
 def after_input_guard(state: TurnState) -> str:
-    return "guard_output" if "answer" in state else "choose_route"
+    return "guard_output" if "answer" in state else "lookup_cache"
+
+
+async def lookup_cache(state: TurnState, runtime: Runtime[TurnContext]) -> TurnState:
+    cache = runtime.context.answer_cache
+    if cache is None:
+        return {}
+    hit = await cache.get(state["question"])
+    if hit is None:
+        return {}
+    logger.info("answer_cache_hit", route=hit.route, similarity=hit.similarity)
+    get_stream_writer()({"route": hit.route})
+    return {"route": hit.route, "answer": hit.answer, "cache_hit": True}
+
+
+def after_cache(state: TurnState) -> str:
+    return END if state.get("cache_hit") else "choose_route"
 
 
 async def guard_output(state: TurnState, runtime: Runtime[TurnContext]) -> TurnState:
@@ -112,6 +132,17 @@ async def guard_output(state: TurnState, runtime: Runtime[TurnContext]) -> TurnS
     rules = [finding.rule for finding in findings]
     if rules:
         logger.warning("output_guard", rules=rules)
+    cache = runtime.context.answer_cache
+    cacheable = (
+        cache is not None
+        and state.get("route") in _RAG_ROUTES
+        and answer.citations
+        and not rules
+        and not state.get("guard_findings")
+        and not state.get("degraded")
+    )
+    if cacheable:
+        await cache.put(state["question"], state["route"], answer)
     return {"answer": answer, "guard_findings": [*state.get("guard_findings", []), *rules]}
 
 
@@ -290,12 +321,14 @@ def build_turn_graph():
     graph = StateGraph(TurnState, context_schema=TurnContext)
     graph.add_node("guard_input", guard_input)
     graph.add_node("guard_output", guard_output)
+    graph.add_node("lookup_cache", lookup_cache)
     graph.add_node("choose_route", choose_route)
     graph.add_node("reply_directly", reply_directly)
     graph.add_node("quick_rag", quick_rag)
     graph.add_node("deep_rag", deep_rag)
     graph.add_edge(START, "guard_input")
-    graph.add_conditional_edges("guard_input", after_input_guard, ["choose_route", "guard_output"])
+    graph.add_conditional_edges("guard_input", after_input_guard, ["lookup_cache", "guard_output"])
+    graph.add_conditional_edges("lookup_cache", after_cache, ["choose_route", END])
     graph.add_conditional_edges(
         "choose_route", pick_route, ["reply_directly", "quick_rag", "deep_rag"]
     )

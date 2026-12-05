@@ -116,6 +116,8 @@ class ChatTurn:
                         observed["guardrails"] = update["guard_findings"]
                     if update.get("degraded"):
                         observed["degraded"] = True
+                    if update.get("cache_hit"):
+                        observed["cache_hit"] = True
             finished = self._clock()
             if answer is None or route is None:
                 raise RuntimeError("turn graph finished without an answer")
