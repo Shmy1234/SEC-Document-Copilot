@@ -8,7 +8,7 @@ import structlog
 
 from app.assistant.outputs import GroundedAnswer
 from app.chat.stages import Stage, error_code_for
-from app.chat.turn import AnswerEvent, RouteEvent, StageEvent, TurnEvent
+from app.chat.turn import AnswerEvent, ApprovalEvent, RouteEvent, StageEvent, TurnEvent
 
 logger = structlog.get_logger(__name__)
 
@@ -70,6 +70,16 @@ async def stream_chat_turn(
             answered = True
             async for event in _answer_content_events(update.answer, chunk_size):
                 yield event
+        elif isinstance(update, ApprovalEvent):
+            # The turn is paused, not failed: the client renders the plan and
+            # resumes it through POST /chat/threads/{id}/approvals/{approvalId}.
+            answered = True
+            yield _event(
+                {
+                    "type": "data-approval",
+                    "data": {"approvalId": update.approval_id, **update.request},
+                }
+            )
 
     try:
         await task
