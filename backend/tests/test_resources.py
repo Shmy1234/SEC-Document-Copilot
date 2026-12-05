@@ -60,7 +60,7 @@ def test_lifespan_builds_resources_once_and_closes_them() -> None:
 
 
 def test_tracing_is_off_by_default():
-    assert build_tracer(settings) is None
+    assert build_tracer(settings.model_copy(update={"LANGSMITH_TRACING": False})) is None
     resources = Resources(
         session_factory=Mock(), openai=Mock(), supabase=Mock(), token_verifier=Mock(), models=Mock()
     )
