@@ -4,6 +4,8 @@ from urllib.parse import urlparse
 from pydantic import computed_field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+ReasoningEffort = Literal["minimal", "low", "medium", "high"]
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
@@ -26,6 +28,11 @@ class Settings(BaseSettings):
     # Optional dedicated router, e.g. the fine-tuned model from finetune/; the
     # fast model backs it up.
     OPENAI_ROUTER_MODEL: str | None = None
+    # Reasoning effort for gpt-5 / o-series models (ignored by others). The fast
+    # model does routing, planning, reranking and condensing, where thinking time
+    # is pure latency; the chat model writes the cited answer.
+    OPENAI_FAST_REASONING_EFFORT: ReasoningEffort | None = "minimal"
+    OPENAI_CHAT_REASONING_EFFORT: ReasoningEffort | None = "low"
     OPENAI_EMBEDDING_MODEL: str = "text-embedding-3-small"
     OPENAI_EMBEDDING_DIMENSIONS: int = 1536
     # Adds an OpenAI moderation call to every turn's input guard (fails open).
