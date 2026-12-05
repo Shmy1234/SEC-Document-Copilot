@@ -1,0 +1,6 @@
+{
+  "guardrails.recall": 0.95,
+  "guardrails.precision": 1.0,
+  "query_analysis.accuracy": 1.0,
+  "cache_safety.accuracy": 1.0
+}
