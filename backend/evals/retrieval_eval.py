@@ -2,8 +2,11 @@
 
     uv run python -m evals.retrieval_eval [--rerankers none,llm,cross_encoder] [--self-query]
 
-For each golden query, a retrieved chunk is relevant when it belongs to an
-expected company and contains every keyword group (any synonym per group).
+Queries come from two sets: the 20 hand-written keyword queries, and the
+answerable questions in answer_golden.json (built from real passages by
+build_golden.py). A retrieved chunk is relevant when it belongs to an expected
+company and either contains every keyword group (any synonym per group) or
+contains the question's verbatim answer span.
 Reports hit@1/hit@5, MRR, nDCG@10 and p50/p95 latency per configuration and
 writes evals/results/retrieval.{json,md}. Needs the corpus database and an
 OpenAI key (.env).
@@ -22,18 +25,31 @@ from app.retrieval.rerank import CrossEncoderReranker, LLMReranker
 from app.retrieval.retriever import DocumentRetriever
 from evals.metrics import hit_at_k, ndcg_at_k, percentile, reciprocal_rank
 
-GOLDEN = json.loads(
-    Path(__file__).with_name("datasets").joinpath("retrieval_golden.json").read_text()
-)
+DATASETS = Path(__file__).with_name("datasets")
+KEYWORD_CASES = json.loads((DATASETS / "retrieval_golden.json").read_text())
+# Only distinctive spans: one found in many chunks would count unrelated chunks as hits.
+MAX_SPAN_MATCHES = 3
+ANSWER_CASES = [
+    {"query": case["question"], "tickers": [case["ticker"]], "answer_span": case["answer_span"]}
+    for case in json.loads((DATASETS / "answer_golden.json").read_text())
+    if case["kind"] == "answerable" and case["span_matches"] <= MAX_SPAN_MATCHES
+]
+GOLDEN = KEYWORD_CASES + ANSWER_CASES
 RESULTS = Path(__file__).with_name("results")
 TOP_K = 10
 
 
+def _norm(text: str) -> str:
+    return " ".join(text.split()).casefold()
+
+
 def is_relevant(text: str, ticker: str, case: dict) -> bool:
+    if ticker not in case["tickers"]:
+        return False
+    if "answer_span" in case:
+        return _norm(case["answer_span"]) in _norm(text)
     text = text.casefold()
-    return ticker in case["tickers"] and all(
-        any(keyword in text for keyword in group) for group in case["keywords"]
-    )
+    return all(any(keyword in text for keyword in group) for group in case["keywords"])
 
 
 async def evaluate(retriever: DocumentRetriever, *, self_query: bool) -> dict:
@@ -52,6 +68,7 @@ async def evaluate(retriever: DocumentRetriever, *, self_query: bool) -> dict:
         rows.append(relevant)
     n = len(rows)
     return {
+        "queries": n,
         "hit@1": round(sum(hit_at_k(r, 1) for r in rows) / n, 3),
         "hit@5": round(sum(hit_at_k(r, 5) for r in rows) / n, 3),
         "mrr": round(sum(reciprocal_rank(r) for r in rows) / n, 3),
@@ -91,9 +108,12 @@ async def main() -> None:
 
     RESULTS.mkdir(exist_ok=True)
     (RESULTS / "retrieval.json").write_text(json.dumps(report, indent=2))
-    header = "| Config | hit@1 | hit@5 | MRR | nDCG@10 | p50 ms | p95 ms |\n|---|---|---|---|---|---|---|"
+    header = (
+        "| Config | Queries | hit@1 | hit@5 | MRR | nDCG@10 | p50 ms | p95 ms |\n"
+        "|---|---|---|---|---|---|---|---|"
+    )
     lines = [
-        f"| {label} | {m['hit@1']} | {m['hit@5']} | {m['mrr']} | {m['ndcg@10']} | "
+        f"| {label} | {m['queries']} | {m['hit@1']} | {m['hit@5']} | {m['mrr']} | {m['ndcg@10']} | "
         f"{m['p50_ms']} | {m['p95_ms']} |"
         for label, m in report.items()
     ]
