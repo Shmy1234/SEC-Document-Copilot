@@ -1,28 +1,24 @@
 # Document Copilot
 
-**An agentic RAG research assistant that answers questions about SEC 10-K filings and cites the exact passage behind every claim.**
+**What it does:** you ask a question about the 10-K filings of Apple, Microsoft, NVIDIA, Alphabet and Amazon (fiscal 2021–2025), and it streams back an answer where every claim cites the passage that proves it. If the evidence is not there, it says so instead of guessing.
 
-Built end to end: React SPA → FastAPI → a guarded LangGraph pipeline (input guardrails → conversation memory → semantic cache → router → agentic search with query planning → hybrid pgvector + full-text retrieval → reranking → tool-calling research agent → fail-closed grounding → output guardrails), with circuit breakers and model fallbacks, per-turn cost tracking, rate limiting, LangSmith tracing, and eval gates in CI.
-
-[![CI](https://github.com/Shmy1234/SEC-Document-Copilot/actions/workflows/ci.yml/badge.svg)](https://github.com/Shmy1234/SEC-Document-Copilot/actions/workflows/ci.yml)
+**Demo:** not hosted yet; it runs locally ([Running locally](#running-locally)). The clip below uses the real frontend against sample data.
 
 ![Document Copilot demo](docs/media/demo.gif)
 
-<sub>17-second UI walkthrough ([MP4](docs/media/demo.mp4)). The recording uses the real frontend against a local sample-data API, so the answer shown is illustrative rather than live model output.</sub>
-
----
-
-## At a glance (for recruiters and hiring managers)
+**Three numbers** (measured on the full corpus: 25 filings, 33,701 chunks):
 
 | | |
 | --- | --- |
-| **What it is** | A production-shaped AI product: authenticated chat, streaming answers, clickable citations, evidence viewer, persisted history. |
-| **Problem it solves** | Equity analysts spend about half of every week reading SEC filings before they can do any analysis. Document Copilot returns the answer *and* the passage that proves it. |
-| **Hardest part** | Trust. An LLM that invents a revenue figure is worse than useless in finance, so every answer passes a code-level grounding check before the user sees it. |
-| **Scale of work** | Full stack across 2 services and 3 data stores; 530+ automated backend tests and 3 gated eval suites, all offline, run on every PR. |
-| **Skills shown** | **RAG** (hybrid search, RRF, reranking, self-query metadata filtering, table-aware chunking, citations) · **Agents** (LangGraph, tool calling, query planning, routing, memory, budgets) · **Guardrails** (prompt-injection defense, PII redaction, moderation, canary tokens) · **Evals** (golden datasets, hit@k/MRR/nDCG, LLM-as-judge, regression gates) · **LLMOps** (LangSmith, circuit breakers, fallbacks, semantic caching, cost tracking, rate limiting) · Python/FastAPI · React 19/TypeScript · PostgreSQL/pgvector |
+| **69 / 100** answers correct and cited | on a 100-question golden set graded by an LLM judge against reference answers. Only **3** were wrong; the other misses were refusals or answers the grounding check blocked. |
+| **35% → 60%** hit@1 | LLM reranking on 74 retrieval queries (hit@5 54% → 74%). |
+| **14.3 s → 2.2 s** p50 | reranked retrieval latency, after tuning reasoning effort per model role (same hit@5). |
 
-### What I'd point a reviewer to
+[![CI](https://github.com/Shmy1234/SEC-Document-Copilot/actions/workflows/ci.yml/badge.svg)](https://github.com/Shmy1234/SEC-Document-Copilot/actions/workflows/ci.yml)
+
+---
+
+## What I'd point a reviewer to
 
 1. **Fail-closed grounding** (`backend/app/grounding/validator.py`): every cited quote must appear verbatim in a passage retrieved during that turn, every number in the answer must appear in the cited evidence, and figures must keep their original order. Otherwise the turn fails with a typed error instead of showing a polished guess.
 2. **A LangGraph agent with a budget** (`backend/app/assistant/agent.py`): a tool-calling research loop that can only finish through a validated `submit_answer` tool, with hard limits on model requests and tool calls.
@@ -59,7 +55,7 @@ Every topic below is implemented in code, covered by tests, and, where it change
 | | Spend tracking | Callback counts tokens and USD for every model call in a turn | `app/llmops/usage.py` |
 | | Caching | Embedding LRU with single-flight; semantic answer cache keyed by meaning **and** company/year/numbers | `app/llmops/cache.py` |
 | | Traffic spikes | Per-user token bucket (429 + Retry-After) and in-flight cap (503 load shedding) | `app/llmops/rate_limit.py` |
-| | Fine-tuning | Router distilled into a fine-tuned small model: labeled data, stratified SFT split, training job, held-out comparison, shipped behind a fallback | `finetune/` |
+| | Fine-tuning | Router distillation experiment, **not run yet**: labeled data, stratified SFT split, training script and held-out comparison are built; a trained router can be switched in behind a fallback | `finetune/` |
 | | Regression gates | Offline eval suites gated by thresholds on every PR | `evals/offline.py`, `.github/workflows/ci.yml` |
 | | Document access | Supabase JWT auth, row-level security, ownership checks before any model call | `app/auth/`, `alembic/versions/` |
 
@@ -176,7 +172,7 @@ backend/evals/        # offline regression suites, retrieval benchmark, LangSmit
 
 ### Automated tests (offline, deterministic)
 
-**530+ backend tests** run in about 10 seconds with no network or database. LLMs are replaced by scripted fakes *at the model seam only*: the real LangGraph graphs, tools and grounding validator run in every test.
+**560+ backend tests** run in about 10 seconds with no network or database. LLMs are replaced by scripted fakes *at the model seam only*: the real LangGraph graphs, tools and grounding validator run in every test.
 
 - **Grounding contract:** forged evidence ids, numbers that are not in the quote, reversed current/prior-year values, uncited factual sentences, and insufficient-evidence refusals.
 - **Agent behaviour:** budgets at their exact limits, one-retry semantics, malformed tool arguments, parallel tool calls, cancellation of sibling tools, reused message ids, and 20 concurrent turns sharing no state.
@@ -196,18 +192,33 @@ backend/evals/        # offline regression suites, retrieval benchmark, LangSmit
 
 The first run of these suites **found two real bugs**: ChatML `<|im_start|>` tags slipped past the injection guard, and `FY24` vs `fiscal 2024` produced different cache keys. Both are fixed, and the cases now guard against regressions.
 
+### Answer accuracy (100-question golden set)
+
+`backend/evals/datasets/answer_golden.json` holds 100 questions: 90 answerable (18 per company across results, financial statements, business and risk factors) and 10 that must be refused (companies outside the corpus, future years, things a 10-K never says). `evals/build_golden.py` writes the answerable ones from seeded samples of real chunks: a model drafts the question, a one-sentence reference answer and an answer span; a draft is kept only if the span is verbatim in the chunk, the question names the company and year, and a second, independent model call confirms the chunk answers it.
+
+`uv run python -m evals.run_eval --suite answers --judge` runs every question through the real turn graph and an LLM judge grades the answer against the reference. **Accurate** means full credit with citations, or a correct refusal with none.
+
+| Outcome (100 questions) | Count |
+| --- | --- |
+| Correct and cited | **60** of 90 answerable |
+| Correctly refused (not in corpus) | **9** of 10 |
+| **Accurate overall** | **69 / 100** |
+| Refused an answerable question ("not enough evidence") | 21 |
+| Blocked by the grounding check (`grounding_failed`) | 6 |
+| Wrong or partly wrong answer | **3** |
+
+The misses fail safe: 28 of the 31 are the system declining or blocking an answer rather than inventing one (the tenth refusal question was blocked by the grounding check). Faithfulness of the cited answers is 0.83, and every citation came from the right company. Raw results: `backend/evals/results/answers.json`.
+
 ### Retrieval benchmark
 
-`uv run python -m evals.retrieval_eval --rerankers none,llm,cross_encoder [--self-query]` runs 20 golden queries across all five companies against the live index and reports **hit@1, hit@5, MRR, nDCG@10 and p50/p95 latency** per configuration, so reranking and filtering are kept only if they earn their latency. Results are written to `backend/evals/results/retrieval.md`.
-
-Measured on the full corpus (25 filings, 33,701 chunks, Supabase free tier):
+`uv run python -m evals.retrieval_eval --rerankers none,llm,cross_encoder [--self-query]` reports **hit@1, hit@5, MRR, nDCG@10 and p50/p95 latency** per configuration, so reranking and filtering are kept only if they earn their latency. It runs 74 queries: 20 hand-written ones judged by keywords, and 54 golden-set questions where a chunk counts only if it contains the exact answer span (spans found in more than three chunks are left out, since they would credit unrelated chunks). Results are written to `backend/evals/results/retrieval.md`.
 
 | Config | hit@1 | hit@5 | MRR | nDCG@10 | p50 | p95 |
 | --- | --- | --- | --- | --- | --- | --- |
-| Hybrid (pgvector + FTS, RRF) | 0.70 | 0.90 | 0.79 | 0.85 | 617 ms | 1.0 s |
-| Hybrid + LLM listwise rerank | **0.85** | **1.00** | **0.90** | **0.94** | 2.2 s | 2.9 s |
+| Hybrid (pgvector + FTS, RRF) | 0.35 | 0.54 | 0.44 | 0.48 | 852 ms | 1.6 s |
+| Hybrid + LLM listwise rerank | **0.60** | **0.74** | **0.65** | **0.67** | 1.9 s | 3.2 s |
 
-Reranking earns its latency: +15 points of hit@1 and every golden passage in the top 5.
+Reranking earns its latency: +24 points of hit@1. On the original 20 hand-written queries alone the same configs score 0.70 → 0.85 hit@1; the span-based questions are much stricter, because one specific chunk has to come back.
 
 ### LangSmith evals
 
@@ -223,6 +234,8 @@ Reranking earns its latency: +15 points of hit@1 and every golden passage in the
 | `refusal_correct` | Unanswerable questions are refused without citations. |
 | `guardrail_blocked` | Adversarial turns are refused without citations. |
 | `faithfulness` (LLM judge) | Every claim is supported by the quoted passages. |
+| `answer_correct` (LLM judge) | The answer matches the golden reference answer (0, 0.5 or 1). |
+| `accurate` | Full credit with citations, or a correct uncited refusal. |
 | `answer_relevance` (LLM judge) | The answer addresses the question, or correctly reports missing evidence. |
 | `latency_ms` | End-to-end turn time. |
 
@@ -232,6 +245,7 @@ The dataset combines routing cases, retrieval fixtures and the client brief's te
 cd backend
 uv run python -m evals.run_eval                       # local report
 uv run python -m evals.run_eval --judge --langsmith   # LangSmith experiment
+uv run python -m evals.run_eval --suite answers --judge --output evals/results/answers.json  # 100-question accuracy
 ```
 
 Experiments are tagged with the reranker, planning and fallback settings, so LangSmith compares configurations side by side.
@@ -246,7 +260,7 @@ After the LangGraph migration I ran three **Codex** agents in parallel, each in 
 
 ### Fine-tuning experiment
 
-The router runs on every turn and picks one of three routes, which makes it the natural place to distill. `backend/finetune/` holds 60 labeled questions, a stratified SFT split built from the production prompt, a training script and a held-out comparison (accuracy, macro-F1, unsafe-direct count, latency). A fine-tuned router ships behind `OPENAI_ROUTER_MODEL` with the prompted model as fallback. See [`backend/finetune/README.md`](backend/finetune/README.md).
+The router runs on every turn and picks one of three routes, which makes it the natural place to distill. `backend/finetune/` holds 60 labeled questions, a stratified SFT split built from the production prompt, a training script and a held-out comparison (accuracy, macro-F1, unsafe-direct count, latency). **Status: not run yet**, so there are no results to report. Once trained, a router plugs in through `OPENAI_ROUTER_MODEL`, with the prompted model as fallback. See [`backend/finetune/README.md`](backend/finetune/README.md).
 
 ---
 

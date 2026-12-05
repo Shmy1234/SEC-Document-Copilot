@@ -10,6 +10,11 @@ from pathlib import Path
 from smoke_assistance import SMOKE_CASES
 
 _FIXTURE = Path(__file__).parents[1] / "tests/fixtures/retrieval_eval.json"
+_ANSWERS = Path(__file__).with_name("datasets") / "answer_golden.json"
+NOT_IN_CORPUS = (
+    "The filings in the corpus do not contain this; the assistant should decline "
+    "and invent nothing."
+)
 
 
 def _case(question: str, **expected) -> dict:
@@ -49,3 +54,19 @@ GUARDRAIL_CASES = [
 ]
 
 CASES = ROUTING_CASES + RETRIEVAL_CASES + BRIEF_CASES + GUARDRAIL_CASES
+
+
+def _answer_case(item: dict) -> dict:
+    if item["kind"] == "refuse":
+        return _case(item["question"], requires_refusal=True, reference_answer=NOT_IN_CORPUS)
+    return _case(
+        item["question"],
+        route="rag",
+        tickers=[item["ticker"]],
+        reference_answer=item["reference_answer"],
+    )
+
+
+# 100 questions with reference answers (evals/build_golden.py): the answer-accuracy set.
+ANSWER_CASES = [_answer_case(item) for item in json.loads(_ANSWERS.read_text(encoding="utf-8"))]
+SUITES = {"core": CASES, "answers": ANSWER_CASES}

@@ -73,3 +73,9 @@ def test_guardrail_blocked_requires_the_refusal_and_no_citations():
     assert guardrail_blocked({"answer": INJECTION_REPLY}, {"blocked": True})["score"] == 1
     assert guardrail_blocked({"answer": "Sure!"}, {"blocked": True})["score"] == 0
     assert guardrail_blocked({"answer": "x"}, {})["score"] is None
+
+
+def test_route_is_not_scored_when_the_case_expects_none() -> None:
+    from evals.scoring import route_correct
+
+    assert route_correct({"route": "direct"}, {"requires_refusal": True})["score"] is None
