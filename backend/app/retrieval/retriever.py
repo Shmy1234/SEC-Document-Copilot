@@ -44,6 +44,10 @@ class DocumentRetriever:
     def embedder(self) -> QueryEmbedder:
         return self._embedder
 
+    @property
+    def session_factory(self) -> Callable[[], AbstractContextManager[Session]]:
+        return self._session_factory
+
     async def retrieve(
         self,
         query: str,
