@@ -122,7 +122,11 @@ def test_atomic_chat_functions_serialize_positions_and_roll_back_bad_citations()
 def test_live_hybrid_retrieval_meets_smoke_expectations(case):
     retriever = DocumentRetriever(
         session_factory=create_sessionmaker(),
-        embedder=OpenAIQueryEmbedder(AsyncOpenAI(api_key=settings.OPENAI_API_KEY)),
+        embedder=OpenAIQueryEmbedder(
+            AsyncOpenAI(api_key=settings.OPENAI_API_KEY),
+            model=settings.OPENAI_EMBEDDING_MODEL,
+            dimensions=settings.OPENAI_EMBEDDING_DIMENSIONS,
+        ),
     )
     passages = asyncio.run(
         retriever.retrieve(

@@ -141,7 +141,11 @@ async def run_query(
     model = research_model or build_chat_models(settings).research
     active_retriever = retriever or DocumentRetriever(
         session_factory=create_sessionmaker(),
-        embedder=OpenAIQueryEmbedder(AsyncOpenAI(api_key=settings.OPENAI_API_KEY)),
+        embedder=OpenAIQueryEmbedder(
+            AsyncOpenAI(api_key=settings.OPENAI_API_KEY),
+            model=settings.OPENAI_EMBEDDING_MODEL,
+            dimensions=settings.OPENAI_EMBEDDING_DIMENSIONS,
+        ),
     )
     validator = GroundingValidator()
     started = perf_counter()
