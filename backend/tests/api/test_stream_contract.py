@@ -463,6 +463,9 @@ async def test_stream_failures_are_typed_sanitized_and_persisted(harness, failur
         h.route_reply = fail_route
     else:
         h.quick_reply = h.research_reply = explode
+    if failure in {"request_limit", "tool_limit", "bare_reply"}:
+        # deep_rag degrades to a one-pass answer; fail that too to reach the error path.
+        h.quick_reply = explode
     response = await h.post("hi" if route == "instant" else QUESTION)
     assert_failure(response, h, code, early_text=route == "instant")
     assert h.store.rows[-1]["message_data"]["route"] == (

@@ -84,6 +84,7 @@ class ChatTurn:
             started = self._clock()
             routed_at = started
             answer: GroundedAnswer | None = None
+            observed: dict[str, object] = {}
             async for part in turn_graph.astream(
                 {"question": question},
                 context=self._context,
@@ -105,8 +106,14 @@ class ChatTurn:
                         yield RouteEvent(route)
                     continue
                 for update in part["data"].values():
-                    if update and "answer" in update:
+                    if not update:
+                        continue
+                    if "answer" in update:
                         answer = update["answer"]
+                    if update.get("guard_findings"):
+                        observed["guardrails"] = update["guard_findings"]
+                    if update.get("degraded"):
+                        observed["degraded"] = True
             finished = self._clock()
             if answer is None or route is None:
                 raise RuntimeError("turn graph finished without an answer")
@@ -129,6 +136,7 @@ class ChatTurn:
                     "routing_ms": routing_ms,
                     "execution_ms": execution_ms,
                     "citations": citations,
+                    **observed,
                 },
                 citations,
             )
