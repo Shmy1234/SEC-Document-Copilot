@@ -9,6 +9,8 @@ _RAG = {"quick_rag", "deep_rag"}
 
 def route_correct(outputs: dict, expected: dict) -> dict:
     want, got = expected.get("route"), outputs.get("route")
+    if want is None:
+        return {"key": "route_correct", "score": None}
     ok = got in _RAG if want == "rag" else got == want
     return {"key": "route_correct", "score": int(ok), "comment": f"route={got}"}
 
