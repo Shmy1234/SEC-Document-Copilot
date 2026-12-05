@@ -1,15 +1,18 @@
 """Docling conversion and structure-aware retrieval chunking."""
 
 from dataclasses import asdict, dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import tiktoken
-from docling.chunking import HierarchicalChunker, HybridChunker
-from docling.document_converter import DocumentConverter
-from docling_core.transforms.chunker.tokenizer.openai import OpenAITokenizer
 
 from ingest.manifest import IngestDocument
 from ingest.models import ExtractedDocument, ExtractedTable
+
+if TYPE_CHECKING:
+    from docling_core.transforms.chunker.tokenizer.openai import OpenAITokenizer
+
+# docling pulls in torch (~2 GB). It is imported only where Markdown is chunked so
+# the API server, retrieval and the test suite run without the ingest extra.
 
 OPENAI_MAX_INPUT_TOKENS = 8192
 
@@ -28,7 +31,9 @@ class ChunkRecord:
     row_end: int | None = None
 
 
-def build_openai_tokenizer(model: str, max_tokens: int) -> OpenAITokenizer:
+def build_openai_tokenizer(model: str, max_tokens: int) -> "OpenAITokenizer":
+    from docling_core.transforms.chunker.tokenizer.openai import OpenAITokenizer
+
     return OpenAITokenizer(
         tokenizer=tiktoken.encoding_for_model(model),
         max_tokens=max_tokens,
@@ -62,6 +67,9 @@ def chunk_markdown_document(
     embedding_model: str,
     max_tokens: int = 1200,
 ) -> list[ChunkRecord]:
+    from docling.chunking import HierarchicalChunker, HybridChunker
+    from docling.document_converter import DocumentConverter
+
     tokenizer = build_openai_tokenizer(embedding_model, max_tokens)
     dl_doc = DocumentConverter().convert(document.markdown_path).document
     hierarchical_chunks = list(HierarchicalChunker().chunk(dl_doc=dl_doc))
@@ -119,7 +127,6 @@ def chunk_extracted_document(
     max_tokens: int = 1200,
 ) -> list[ChunkRecord]:
     """Chunk canonical blocks without reparsing derived Markdown."""
-    tokenizer = build_openai_tokenizer(embedding_model, max_tokens)
     encoding = tiktoken.encoding_for_model(embedding_model)
     tables = {table.table_index: table for table in document.tables}
     chunks: list[ChunkRecord] = []
@@ -139,7 +146,7 @@ def chunk_extracted_document(
                     ChunkRecord(
                         chunk_index=len(chunks),
                         text=text,
-                        token_count=tokenizer.count_tokens(text),
+                        token_count=len(encoding.encode(text)),
                         page_number=None,
                         section=heading,
                         metadata={
@@ -155,7 +162,7 @@ def chunk_extracted_document(
         table = tables[block.table_index]
         for row_index, row in enumerate(table.rows):
             text = _table_row_text(table, row_index)
-            token_count = tokenizer.count_tokens(text)
+            token_count = len(encoding.encode(text))
             if token_count > max_tokens:
                 raise ValueError(
                     f"Table {table.table_index} row {row_index} exceeds {max_tokens} tokens"
