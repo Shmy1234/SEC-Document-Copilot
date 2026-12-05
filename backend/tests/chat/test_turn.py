@@ -17,7 +17,7 @@ from app.chat.routing import ModelRouteDecision
 from app.chat.stages import RetrievalError
 from app.chat.turn import AnswerEvent, ChatTurn, RouteEvent, StageEvent
 from app.grounding.validator import GroundingError
-from app.retrieval.schemas import ChunkReference, FusedChunk, SourcePassage
+from app.retrieval.schemas import ChunkReference, FusedChunk, RetrievalFilters, SourcePassage
 
 QUESTION = "What happened to Services revenue?"
 FACT = "Services revenue increased 14% in fiscal 2025."
@@ -207,7 +207,17 @@ def test_quick_rag_uses_the_prefetched_search_and_one_model_call():
 
     events, store, retriever = run(chat_models)
 
-    assert retriever.calls == [(QUESTION, {"top_k": 5, "candidate_k": 50})]
+    assert retriever.calls == [
+        (
+            QUESTION,
+            {
+                "top_k": 5,
+                "candidate_k": 50,
+                "filters": RetrievalFilters(),
+                "relax_filters": True,
+            },
+        )
+    ]
     assert len(chat_models.quick_answer.calls) == 1
     assert chat_models.research.calls == []
     assert answer_of(events).citations[0].quoted_text == FACT
@@ -547,3 +557,66 @@ def test_output_guard_replaces_a_leaked_system_prompt():
     events, _ = _run_context(TurnContext(models=chat_models, retriever=FakeRetriever()), "help")
 
     assert answer_of(events).answer == LEAK_REPLY
+
+
+# --- agentic search ---------------------------------------------------------
+
+
+def test_deep_rag_plans_sub_queries_and_searches_them_in_parallel():
+    from app.assistant.planner import ResearchPlan, SubQuery
+
+    plan = ResearchPlan(
+        sub_queries=[
+            SubQuery(query=QUESTION),  # restates the question: already prefetched
+            SubQuery(
+                query="Apple Services revenue fiscal 2025", tickers=["AAPL"], fiscal_years=[2025]
+            ),
+            SubQuery(
+                query="Apple Services revenue fiscal 2024", tickers=["aapl"], fiscal_years=[2024]
+            ),
+        ]
+    )
+    seen = {}
+
+    def research_step(messages):
+        seen["tool_calls"] = messages[2].tool_calls
+        return submit()(messages)
+
+    chat_models = models("deep_rag", research=[research_step])
+    chat_models = ChatModels(
+        route=chat_models.route,
+        quick_answer=chat_models.quick_answer,
+        research=chat_models.research,
+        planner=Recorder(plan),
+    )
+
+    events, _, retriever = run(chat_models)
+
+    searched = [(query, kwargs["filters"].fiscal_years) for query, kwargs in retriever.calls]
+    assert searched == [
+        (QUESTION, ()),
+        ("Apple Services revenue fiscal 2025", (2025,)),
+        ("Apple Services revenue fiscal 2024", (2024,)),
+    ]
+    assert retriever.calls[2][1]["filters"].tickers == ("AAPL",)
+    # The model sees all three searches as one parallel step it already took.
+    assert [call["args"]["query"] for call in seen["tool_calls"]] == [s for s, _ in searched]
+    assert answer_of(events).answer == FACT
+
+
+def test_failed_planner_falls_back_to_the_prefetched_search():
+    def broken(_messages):
+        raise TimeoutError("planner down")
+
+    base = models("deep_rag", research=[submit()])
+    chat_models = ChatModels(
+        route=base.route,
+        quick_answer=base.quick_answer,
+        research=base.research,
+        planner=Recorder(broken),
+    )
+
+    events, _, retriever = run(chat_models)
+
+    assert len(retriever.calls) == 1
+    assert answer_of(events).answer == FACT

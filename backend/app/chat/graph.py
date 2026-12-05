@@ -28,6 +28,8 @@ from app.assistant.agent import ResearchLimitExceeded, ResearchLimits, research
 from app.assistant.deps import DocumentAgentDeps
 from app.assistant.models import ChatModels
 from app.assistant.outputs import GroundedAnswer
+from app.assistant.planner import SubQuery, plan_research
+from app.assistant.tools import SearchFilingsArgs
 from app.chat.quick_rag import answer_from_passages
 from app.chat.routing import ChatRoute, RouteDecision, instant_response, route_question
 from app.chat.stages import RetrievalError, Stage
@@ -35,6 +37,7 @@ from app.grounding.validator import GroundingValidator
 from app.guardrails import InputGuard, Moderator, OutputGuard
 from app.guardrails.input import MODERATION_REPLY
 from app.llm.resilience import TRANSIENT_ERRORS, CircuitOpenError
+from app.retrieval.query_analysis import extract_filters
 from app.retrieval.schemas import ChunkReference, SourcePassage
 
 logger = structlog.get_logger(__name__)
@@ -125,7 +128,11 @@ async def choose_route(state: TurnState, runtime: Runtime[TurnContext]) -> TurnS
         # outcome, so it runs alongside and is discarded if no search is needed.
         search = asyncio.create_task(
             context.retriever.retrieve(
-                question, top_k=PREFETCH_TOP_K, candidate_k=PREFETCH_CANDIDATE_K
+                question,
+                top_k=PREFETCH_TOP_K,
+                candidate_k=PREFETCH_CANDIDATE_K,
+                filters=extract_filters(question),
+                relax_filters=True,
             )
         )
         try:
@@ -198,8 +205,10 @@ async def deep_rag(state: TurnState, runtime: Runtime[TurnContext]) -> TurnState
     deps = DocumentAgentDeps(
         retriever=context.retriever,
         grounding_validator=context.grounding_validator,
+        retrieval_filters=extract_filters(state["question"]),
         on_stage=_stage_reporter(),
     )
+    planned = await _run_plan(state["question"], context)
     prefetched = state.get("prefetched")
     try:
         answer = await research(
@@ -207,6 +216,7 @@ async def deep_rag(state: TurnState, runtime: Runtime[TurnContext]) -> TurnState
             model=context.models.research,
             deps=deps,
             prefetched=prefetched,
+            planned=planned,
             limits=context.research_limits,
         )
     except _DEGRADABLE as error:
@@ -222,6 +232,49 @@ async def deep_rag(state: TurnState, runtime: Runtime[TurnContext]) -> TurnState
         )
         return {"answer": answer, "degraded": True}
     return {"answer": answer}
+
+
+async def _run_plan(
+    question: str, context: TurnContext
+) -> list[tuple[SearchFilingsArgs, list[SourcePassage]]]:
+    """Plan sub-queries and run their searches in parallel.
+
+    The verbatim question was already searched during routing, so a sub-query
+    that only restates it is skipped. A failed sub-query search is dropped: the
+    agent can still search for that part itself.
+    """
+    if context.models.planner is None:
+        return []
+    plan = await plan_research(question, context.models.planner)
+    verbatim = " ".join(question.split()).casefold()
+    sub_queries = [q for q in plan.sub_queries if " ".join(q.query.split()).casefold() != verbatim]
+    results = await asyncio.gather(
+        *(_search_sub_query(q, context) for q in sub_queries), return_exceptions=True
+    )
+    planned = []
+    for sub_query, result in zip(sub_queries, results, strict=True):
+        if isinstance(result, BaseException):
+            logger.warning("planned_search_failed", query=sub_query.query, error=repr(result))
+            continue
+        args = SearchFilingsArgs(
+            query=sub_query.query,
+            top_k=PREFETCH_TOP_K,
+            tickers=list(sub_query.filters.tickers),
+            fiscal_years=list(sub_query.filters.fiscal_years),
+        )
+        planned.append((args, result))
+    logger.info("research_planned", sub_queries=len(sub_queries), searched=len(planned))
+    return planned
+
+
+async def _search_sub_query(sub_query: SubQuery, context: TurnContext) -> list[SourcePassage]:
+    return await context.retriever.retrieve(
+        sub_query.query,
+        top_k=PREFETCH_TOP_K,
+        candidate_k=PREFETCH_CANDIDATE_K,
+        filters=sub_query.filters,
+        relax_filters=True,
+    )
 
 
 def _stage_reporter():
