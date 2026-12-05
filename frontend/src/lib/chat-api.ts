@@ -1,4 +1,5 @@
 import { api } from '@/lib/api'
+import { request } from '@/lib/http'
 
 export type ChatThread = {
   id: string
@@ -81,6 +82,16 @@ export const chatApi = {
     api.delete<void>(`/chat/threads/${encodeURIComponent(threadId)}`),
   listMessages: (threadId: string) =>
     api.get<ChatMessage[]>(`/chat/threads/${encodeURIComponent(threadId)}/messages`),
+  /**
+   * Approve or decline a paused research plan. The response is the resumed
+   * turn's event stream; reading it to the end means the answer is saved, so
+   * callers reload the thread afterwards.
+   */
+  resolveApproval: (threadId: string, approvalId: string, approved: boolean) =>
+    request<string>(
+      `/chat/threads/${encodeURIComponent(threadId)}/approvals/${encodeURIComponent(approvalId)}`,
+      { method: 'POST', body: { approved }, timeoutMs: 120_000 },
+    ),
   getCitationSource: (messageId: string, citationIndex: number) =>
     api.get<CitationSource>(
       `/chat/messages/${encodeURIComponent(messageId)}/citations/${citationIndex}/source`,
