@@ -20,7 +20,11 @@ from app.auth.verifier import SupabaseTokenVerifier
 from app.chat.approval import ApprovalPolicy, build_checkpointer
 from app.chat.graph import build_turn_graph
 from app.config import Settings
-from app.database.engine import create_database_engine, create_session_factory
+from app.database.engine import (
+    create_database_engine,
+    create_read_engine,
+    create_session_factory,
+)
 from app.database.supabase import create_service_role_client
 from app.guardrails import Moderator, OpenAIModerator
 from app.llmops.cache import CachedQueryEmbedder, SemanticAnswerCache
@@ -39,6 +43,7 @@ class Resources:
     models: ChatModels
     tracer: LangChainTracer | None = None
     engine: Engine | None = None
+    read_engine: Engine | None = None
     http: httpx.AsyncClient | None = None
     moderator: Moderator | None = None
     retriever: DocumentRetriever | None = None
@@ -60,8 +65,9 @@ class Resources:
         await self.openai.close()
         if self.http is not None:
             await self.http.aclose()
-        if self.engine is not None:
-            self.engine.dispose()
+        for engine in (self.engine, self.read_engine):
+            if engine is not None:
+                engine.dispose()
 
 
 def build_resources(settings: Settings) -> Resources:
@@ -69,6 +75,7 @@ def build_resources(settings: Settings) -> Resources:
     http = httpx.AsyncClient(timeout=5.0)
     openai = AsyncOpenAI(api_key=settings.OPENAI_API_KEY)
     session_factory = create_session_factory(engine)
+    read_engine = create_read_engine(settings.sqlalchemy_database_url)
     # One embedding cache shared by retrieval and the answer cache: the cache
     # lookup's embedding is reused by the search that follows a miss.
     embedder = CachedQueryEmbedder(
@@ -83,6 +90,7 @@ def build_resources(settings: Settings) -> Resources:
         models = replace(models, planner=None)
     return Resources(
         engine=engine,
+        read_engine=read_engine,
         session_factory=session_factory,
         openai=openai,
         moderator=OpenAIModerator(openai) if settings.GUARDRAILS_MODERATION else None,
@@ -117,7 +125,7 @@ def build_resources(settings: Settings) -> Resources:
             else None
         ),
         retriever=DocumentRetriever(
-            session_factory=session_factory,
+            session_factory=create_session_factory(read_engine),
             embedder=embedder,
             reranker=build_reranker(settings, models),
         ),

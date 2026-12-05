@@ -31,9 +31,12 @@ def test_twenty_asgi_stream_requests_share_lifespan_clients():
         assert response.status_code == 200
         assert '"finishReason": "stop"' in response.text
         assert '"type": "data-error"' not in response.text
+    sessions = result.builders.pop("create_session_factory")
     for name, builder in result.builders.items():
         assert builder.call_count == 1, name
-    result.builders["create_session_factory"].assert_called_once_with(result.engine)
+    # One factory for chat writes, one for retrieval reads.
+    assert sessions.call_count == 2
+    assert all(call.args == (result.engine,) for call in sessions.call_args_list)
     result.http_builder.assert_called_once_with(timeout=5.0)
     assert all(
         factory is result.factory and client is result.openai for factory, client in result.adapters
@@ -41,7 +44,8 @@ def test_twenty_asgi_stream_requests_share_lifespan_clients():
     assert all(call.args == (result.supabase,) for call in result.store_builder.call_args_list)
     assert len(result.auth_calls) == 1
     result.openai.close.assert_awaited_once()
-    result.engine.dispose.assert_called_once()
+    # The harness hands back one mock for both pools; each is disposed once.
+    assert result.engine.dispose.call_count == 2
     assert all(citations for _, _, citations in result.store.saved)
 
 

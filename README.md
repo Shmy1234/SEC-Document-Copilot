@@ -49,6 +49,7 @@ Every topic below is implemented in code, covered by tests, and, where it change
 | | Planning / agentic search | Query decomposition → parallel filtered searches → reflect and re-search | `app/assistant/planner.py` |
 | | Routing | Rules + structured-output router choose instant / direct / quick RAG / deep RAG | `app/chat/routing.py` |
 | | Memory | Follow-ups rewritten into standalone questions from recent turns; the rewrite is re-guarded | `app/chat/memory.py` |
+| | Human approval | LangGraph `interrupt()` pauses large research plans; the analyst runs, edits or declines them, and the turn resumes from a checkpoint | `app/chat/approval.py`, `ApprovalCard.tsx` |
 | | Multi-agent | Specialised roles (router, planner, reranker, researcher, judge) on separate models, coordinated by a LangGraph supervisor graph | `app/chat/graph.py`, `app/assistant/models.py` |
 | **Guardrails** | Input | NFKC + zero-width stripping, prompt injection, investment-advice refusal, PII redaction (Luhn-checked cards) | `app/guardrails/input.py` |
 | | Moderation | Optional OpenAI `omni-moderation`, fails open | `app/guardrails/moderation.py` |
@@ -58,6 +59,7 @@ Every topic below is implemented in code, covered by tests, and, where it change
 | | Spend tracking | Callback counts tokens and USD for every model call in a turn | `app/llmops/usage.py` |
 | | Caching | Embedding LRU with single-flight; semantic answer cache keyed by meaning **and** company/year/numbers | `app/llmops/cache.py` |
 | | Traffic spikes | Per-user token bucket (429 + Retry-After) and in-flight cap (503 load shedding) | `app/llmops/rate_limit.py` |
+| | Fine-tuning | Router distilled into a fine-tuned small model: labeled data, stratified SFT split, training job, held-out comparison, shipped behind a fallback | `finetune/` |
 | | Regression gates | Offline eval suites gated by thresholds on every PR | `evals/offline.py`, `.github/workflows/ci.yml` |
 | | Document access | Supabase JWT auth, row-level security, ownership checks before any model call | `app/auth/`, `alembic/versions/` |
 
@@ -129,7 +131,7 @@ Every model role sits behind a circuit breaker with a fallback model (`app/llm/r
 7. **Retrieve.** pgvector and Postgres full-text search run concurrently inside the filters, fuse with **Reciprocal Rank Fusion**, and a **reranker** chooses the top-k from a 4× pool. Empty filtered searches relax one filter at a time.
 8. **Answer.**
    - *Quick RAG:* evidence candidates go to the fast model, which returns text plus the evidence ids it relied on.
-   - *Deep RAG (agentic search):* a planner decomposes the question into filtered sub-queries that are searched in parallel; the research agent starts from all of that evidence and calls `search_filings` (with its own filters), `read_chunk` or `read_surrounding_chunks` only for gaps, until it calls `submit_answer`. If it exhausts its budget or the model fails, the turn degrades to a one-pass answer over the evidence already gathered.
+   - *Deep RAG (agentic search):* a planner decomposes the question into filtered sub-queries. With approval on, a large plan pauses here for a human to run, edit or decline it. The sub-queries are searched in parallel; the research agent starts from all of that evidence and calls `search_filings` (with its own filters), `read_chunk` or `read_surrounding_chunks` only for gaps, until it calls `submit_answer`. If it exhausts its budget or the model fails, the turn degrades to a one-pass answer over the evidence already gathered.
 9. **Ground.** The validator maps evidence ids back to trusted chunks and checks every quote and financial number. Ungroundable answers fail closed.
 10. **Guard the output.** A canary token detects system-prompt leaks; buy/sell language and PII are replaced.
 11. **Stream, persist, observe.** Stages stream live; the answer streams after validation. Route, guard findings, cache hits, degradation, token usage and cost are saved with the answer and traced to LangSmith.
@@ -198,6 +200,15 @@ The first run of these suites **found two real bugs**: ChatML `<|im_start|>` tag
 
 `uv run python -m evals.retrieval_eval --rerankers none,llm,cross_encoder [--self-query]` runs 20 golden queries across all five companies against the live index and reports **hit@1, hit@5, MRR, nDCG@10 and p50/p95 latency** per configuration, so reranking and filtering are kept only if they earn their latency. Results are written to `backend/evals/results/retrieval.md`.
 
+Measured on the full corpus (25 filings, 33,701 chunks, Supabase free tier):
+
+| Config | hit@1 | hit@5 | MRR | nDCG@10 | p50 | p95 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Hybrid (pgvector + FTS, RRF) | 0.70 | 0.90 | 0.79 | 0.85 | 617 ms | 1.0 s |
+| Hybrid + LLM listwise rerank | **0.85** | **1.00** | **0.90** | **0.94** | 2.2 s | 2.9 s |
+
+Reranking earns its latency: +15 points of hit@1 and every golden passage in the top 5.
+
 ### LangSmith evals
 
 `backend/evals/` runs the real turn graph against live services and scores each answer:
@@ -233,6 +244,12 @@ After the LangGraph migration I ran three **Codex** agents in parallel, each in 
 
 ---
 
+### Fine-tuning experiment
+
+The router runs on every turn and picks one of three routes, which makes it the natural place to distill. `backend/finetune/` holds 60 labeled questions, a stratified SFT split built from the production prompt, a training script and a held-out comparison (accuracy, macro-F1, unsafe-direct count, latency). A fine-tuned router ships behind `OPENAI_ROUTER_MODEL` with the prompted model as fallback. See [`backend/finetune/README.md`](backend/finetune/README.md).
+
+---
+
 ## Performance engineering
 
 Profiling the request path turned up the following. Each fix has a test or benchmark (`backend/perf/bench_turn.py`, simulated latency):
@@ -250,6 +267,9 @@ Profiling the request path turned up the following. Each fix has a test or bench
 | Paraphrased questions re-ran the whole pipeline | Semantic answer cache with a metadata-safe key | Cache hit skips routing, retrieval and generation |
 | Neighbour chunks fetched for candidates the reranker would discard | Rerank first, then read neighbours for the final top-k only | Fewer DB reads per search |
 | Multi-part questions searched one sub-question per model step | Planner fans sub-queries out in parallel | N serial agent steps → 1 parallel step |
+| LLM reranking took **14.3 s** p50: the fast model (`gpt-5-mini`) reasoned at default effort before ranking | Per-role reasoning effort: `minimal` for routing, planning, reranking and condensing; `low` for answers | Reranked retrieval **14.3 s → 2.2 s** (6.4×), same hit@5 |
+| Every retrieval query paid three network round trips (pre-ping, `BEGIN`, `ROLLBACK`) to a remote Supabase region | Read-only autocommit pool with keepalives and recycling for retrieval; writes keep transactions | One query 308 → 78 ms; hybrid search **1.4 s → 617 ms** |
+| 1536-d float32 embeddings plus HNSW put the database at 536 MB, over the 500 MB free tier | Migrated to pgvector `halfvec` (float16) and rebuilt HNSW | **536 → 302 MB**, index 207 → 113 MB, quality unchanged |
 | Retriever and reranker built per request; docling (torch) needed to boot the API | Built once in the lifespan; ingest dependencies moved to an optional group | Lean API installs and test runs |
 
 ---
@@ -363,11 +383,15 @@ All optional; defaults shown. See `backend/.env.example`.
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `OPENAI_FALLBACK_MODEL` | unset | Model used when a primary times out, rate-limits or its circuit is open (unset: chat and fast models back each other up). |
+| `OPENAI_FAST_REASONING_EFFORT` | `minimal` | Reasoning effort for the fast model's roles (routing, planning, reranking, condensing). Ignored by non-reasoning models. |
+| `OPENAI_CHAT_REASONING_EFFORT` | `low` | Reasoning effort for the answering model. |
 | `RERANKER` | `llm` | `llm`, `cross_encoder` (install `uv sync --group rerank`) or `none`. |
 | `AGENTIC_PLANNING` | `true` | Decompose deep-research questions into parallel sub-query searches. |
 | `GUARDRAILS_MODERATION` | `false` | Add an OpenAI moderation call to the input guard. |
 | `SEMANTIC_CACHE` / `SEMANTIC_CACHE_THRESHOLD` | `true` / `0.95` | Answer cache for paraphrased questions (in-process). |
 | `RATE_LIMIT_PER_MINUTE` / `RATE_LIMIT_BURST` / `MAX_CONCURRENT_TURNS` | `20` / `5` / `32` | Traffic control for `/chat/stream`. |
+| `REQUIRE_RESEARCH_APPROVAL` / `APPROVAL_MIN_SUB_QUERIES` | `false` / `3` | Pause deep research with a large plan until an analyst approves it. |
+| `OPENAI_ROUTER_MODEL` | unset | Dedicated (e.g. fine-tuned) router model; the fast model backs it up. |
 | `LANGSMITH_TRACING` | `false` | Trace every turn to LangSmith. |
 
 ### 2. Configure the frontend

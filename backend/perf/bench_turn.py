@@ -16,7 +16,7 @@ from pathlib import Path
 from time import perf_counter
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
-from uuid import UUID
+from uuid import UUID, uuid4
 
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -160,7 +160,7 @@ class Store:
         await asyncio.sleep(self.save_delay)
         self.saved.append((content, message_data, citations))
         self.save_finished = perf_counter()
-        return {}
+        return {"id": str(uuid4())}
 
 
 def turn(models: Models, retriever: Retriever, store: Store) -> ChatTurn:
@@ -230,6 +230,7 @@ async def offline_app(models: Models, retriever: Retriever, store: Store):
             builders = {}
             for name, result in {
                 "create_database_engine": engine,
+                "create_read_engine": engine,
                 "create_session_factory": factory,
                 "AsyncOpenAI": openai,
                 "create_service_role_client": supabase,

@@ -4,7 +4,8 @@ import asyncio
 import json
 from datetime import date
 from types import SimpleNamespace
-from uuid import UUID
+from unittest.mock import ANY
+from uuid import UUID, uuid4
 
 import httpx
 import pytest
@@ -76,7 +77,7 @@ class Store:
 
     async def append_message(self, thread_id, role, content, message_data):
         assert thread_id == THREAD
-        row = {"role": role, "content": content, "message_data": message_data}
+        row = {"id": str(uuid4()), "role": role, "content": content, "message_data": message_data}
         self.rows.append(row)
         return row
 
@@ -277,13 +278,17 @@ async def test_full_wire_contract_for_every_route(harness, route):
     )
     expected_citations = citations() if route.endswith("rag") else []
     expected = [
-        {"type": "start", "messageId": "assistant-message"},
+        {"type": "start", "messageId": ANY},
         status("routing"),
         {"type": "data-route", "data": {"route": route}},
     ]
     if route.endswith("rag"):
         expected += [status(s) for s in ("searching", "analyzing", "validating")]
     content = answer_events(text, expected_citations)
+    if route != "instant":
+        content.insert(
+            0, {"type": "message-metadata", "messageMetadata": {"savedId": h.store.rows[-1]["id"]}}
+        )
     expected += content + [status("saving")] if route == "instant" else [status("saving")] + content
     expected.append({"type": "finish", "finishReason": "stop"})
     assert parse_sse(response.text) == expected
@@ -396,7 +401,7 @@ def explode(_messages):
 def assert_failure(response, h, code, *, early_text=False):
     assert response.status_code == 200
     events = parse_sse(response.text)
-    assert events[0] == {"type": "start", "messageId": "assistant-message"}
+    assert events[0] == {"type": "start", "messageId": ANY}
     assert events[-1] == {"type": "finish", "finishReason": "error"}
     assert events[-2]["type"] == "data-error"
     assert sum(event["type"] == "data-error" for event in events) == 1

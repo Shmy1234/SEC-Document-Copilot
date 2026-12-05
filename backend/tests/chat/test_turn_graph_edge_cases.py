@@ -7,7 +7,7 @@ snapshots are taken inside the running loop, before asyncio.run can clean up.
 import asyncio
 import json
 from datetime import date
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
@@ -72,7 +72,7 @@ class Store:
 
     async def append_grounded_answer(self, thread_id, content, message_data, citations):
         self.answers.append((thread_id, content, message_data, citations))
-        return {"content": content}
+        return {"id": str(uuid4()), "content": content}
 
 
 class Retriever:
@@ -498,7 +498,9 @@ def test_forged_evidence_never_reaches_answer_events_or_saved_citations(route):
     assert not any(isinstance(e, AnswerEvent) for e in events)
     assert store.answers == []
     assert store.messages[-1][3]["error_code"] == "grounding_failed"
-    assert len(quick.calls) == (1 if route == "quick_rag" else 0)
+    # A deep run that fails grounding gets one validated quick-answer attempt
+    # over everything it searched; forged ids fail that check too.
+    assert len(quick.calls) == 1
     assert len(deep.calls) == (2 if route == "deep_rag" else 0)
 
 
@@ -584,3 +586,13 @@ def test_twenty_concurrent_turns_share_graph_models_store_and_retriever_without_
         assert asyncio.all_tasks() == baseline
 
     asyncio.run(scenario())
+
+
+def test_degraded_deep_answer_draws_on_planned_and_prefetched_evidence():
+    from app.chat.graph import _dedupe
+
+    [a], [b] = passages(1), passages(2)
+    assert [p.center.chunk.chunk_id for p in _dedupe([a, b, a])] == [
+        a.center.chunk.chunk_id,
+        b.center.chunk.chunk_id,
+    ]

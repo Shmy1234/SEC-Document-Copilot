@@ -54,6 +54,7 @@ class RouteEvent:
 @dataclass(frozen=True)
 class AnswerEvent:
     answer: GroundedAnswer
+    message_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -221,7 +222,7 @@ class ChatTurn:
                 observed["usage"] = usage
             citations = [citation.model_dump(mode="json") for citation in answer.citations]
             yield StageEvent("saving")
-            await self._store.append_grounded_answer(
+            saved = await self._store.append_grounded_answer(
                 thread_id,
                 answer.answer,
                 {
@@ -252,7 +253,7 @@ class ChatTurn:
             llm_calls=usage["llm_calls"],
         )
         if route != "instant":
-            yield AnswerEvent(answer)
+            yield AnswerEvent(answer, str(saved["id"]))
 
     async def _forget(self, thread_id: UUID, approval_id: str) -> None:
         """Drop a finished turn's checkpoints so paused state never accumulates."""

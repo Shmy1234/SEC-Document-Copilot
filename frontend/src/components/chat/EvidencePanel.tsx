@@ -1,5 +1,5 @@
 import { ExternalLink, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 
@@ -10,7 +10,6 @@ import { FilingMeta } from '@/components/common/FilingMeta'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useIsMobile } from '@/hooks/use-mobile'
 import { chatApi, type CitationChunk, type CitationSource } from '@/lib/chat-api'
 
 export type SelectedCitation = {
@@ -59,12 +58,17 @@ function useCitationSource({ messageId, citationIndex }: SelectedCitation) {
 
 function EvidencePanelBody({ selection, onClose }: EvidencePanelProps) {
   const { source, error, reload } = useCitationSource(selection)
+  const headingRef = useRef<HTMLHeadingElement>(null)
+
+  useEffect(() => {
+    headingRef.current?.focus()
+  }, [])
 
   return (
     <>
       <div className="flex items-start justify-between gap-3 border-b px-4 py-3">
         <div className="min-w-0">
-          <h2 className="font-medium">Evidence</h2>
+          <h2 className="font-medium" ref={headingRef} tabIndex={-1}>Evidence</h2>
           {source ? (
             <FilingMeta
               citationLabel={`${source.company_name} · ${source.filing_type}`}
@@ -174,7 +178,14 @@ function ContextChunk({ chunk, label }: { chunk: CitationChunk; label: string })
  * render the same body, so the verification experience does not fork by viewport.
  */
 export function EvidencePanel({ selection, onClose }: EvidencePanelProps) {
-  const isMobile = useIsMobile()
+  const [isSheet, setIsSheet] = useState(() => window.matchMedia('(max-width: 1279px)').matches)
+
+  useEffect(() => {
+    const query = window.matchMedia('(max-width: 1279px)')
+    const update = () => setIsSheet(query.matches)
+    query.addEventListener('change', update)
+    return () => query.removeEventListener('change', update)
+  }, [])
   const key = `${selection.messageId}-${selection.citationIndex}`
 
   useEffect(() => {
@@ -185,10 +196,10 @@ export function EvidencePanel({ selection, onClose }: EvidencePanelProps) {
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [onClose])
 
-  if (isMobile) {
+  if (isSheet) {
     return (
       <Sheet onOpenChange={(open) => !open && onClose()} open>
-        <SheetContent className="flex h-[80svh] flex-col p-0" side="bottom">
+        <SheetContent className="flex h-[80svh] flex-col p-0" showCloseButton={false} side="bottom">
           <SheetTitle className="sr-only">Evidence</SheetTitle>
           <EvidencePanelBody key={key} onClose={onClose} selection={selection} />
         </SheetContent>

@@ -33,6 +33,7 @@ import {
 import {
   messageApproval,
   messageErrorCode,
+  messageId,
   messageStages,
   messageText,
 } from '@/components/chat/message-format'
@@ -53,6 +54,8 @@ export function ChatThread({ threadId, hasTitle, onThreadChanged }: ChatThreadPr
   const [input, setInput] = useState('')
   const [loadingHistory, setLoadingHistory] = useState(true)
   const [historyError, setHistoryError] = useState<ErrorDescription | null>(null)
+  const [approvalDecision, setApprovalDecision] = useState(true)
+  const [approvalFailure, setApprovalFailure] = useState<ErrorDescription | null>(null)
   const [selected, setSelected] = useState<SelectedCitation | null>(null)
   const [historyToken, setHistoryToken] = useState(0)
   const lastChipRef = useRef<HTMLButtonElement | null>(null)
@@ -65,7 +68,7 @@ export function ChatThread({ threadId, hasTitle, onThreadChanged }: ChatThreadPr
 
   // A send that fails after the reader has moved on still belongs to its thread,
   // so the failure lives in the registry rather than in this component's state.
-  useSyncExternalStore(chatRegistry.subscribe, chatRegistry.version)
+  useSyncExternalStore(chatRegistry.subscribe, chatRegistry.version, chatRegistry.version)
   const sendFailure = chatRegistry.sendFailure(threadId)
 
   useEffect(() => {
@@ -93,7 +96,9 @@ export function ChatThread({ threadId, hasTitle, onThreadChanged }: ChatThreadPr
     }
   }, [threadId, historyToken])
 
-  const busy = status === 'streaming' || status === 'submitted'
+  const busy =
+    status === 'streaming' || status === 'submitted' || chatRegistry.runningThreads().has(threadId)
+  const historyReady = !loadingHistory && !historyError && chatRegistry.isLoaded(threadId)
 
   async function send(text: string) {
     setInput('')
@@ -112,7 +117,7 @@ export function ChatThread({ threadId, hasTitle, onThreadChanged }: ChatThreadPr
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const text = input.trim()
-    if (!text || busy) return
+    if (!text || busy || !historyReady) return
     void send(text)
   }
 
@@ -152,7 +157,7 @@ export function ChatThread({ threadId, hasTitle, onThreadChanged }: ChatThreadPr
 
   return (
     <div className="flex min-h-0 flex-1">
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <Conversation>
           <ConversationContent className="mx-auto w-full max-w-3xl px-4 py-6">
             {loadingHistory ? (
@@ -177,8 +182,8 @@ export function ChatThread({ threadId, hasTitle, onThreadChanged }: ChatThreadPr
                 {messages.map((message, index) => {
                   if (message.role !== 'assistant') {
                     return (
-                      <div className="flex justify-end" key={message.id}>
-                        <div className="max-w-[75%] rounded-xl bg-primary px-3.5 py-2.5 text-primary-foreground">
+                      <div className="flex justify-end" key={messageId(message)}>
+                        <div className="max-w-[75%] whitespace-pre-wrap [overflow-wrap:anywhere] rounded-xl bg-primary px-3.5 py-2.5 text-primary-foreground">
                           {messageText(message)}
                         </div>
                       </div>
@@ -193,13 +198,13 @@ export function ChatThread({ threadId, hasTitle, onThreadChanged }: ChatThreadPr
                   const failure = errorCode ? describeStreamError(errorCode) : null
                   const question = failure ? questionBefore(index) : null
                   return (
-                    <div className="space-y-3" key={message.id}>
+                    <div className="space-y-3" key={messageId(message)}>
                       {messageText(message) ? (
                         <AssistantMessage
                           message={message}
                           onCitationSelect={selectCitation}
                           selectedCitationIndex={
-                            selected?.messageId === message.id ? selected.citationIndex : null
+                            selected?.messageId === messageId(message) ? selected.citationIndex : null
                           }
                           streaming={busy && index === messages.length - 1}
                         />
@@ -207,12 +212,18 @@ export function ChatThread({ threadId, hasTitle, onThreadChanged }: ChatThreadPr
                       {approval ? (
                         <ApprovalCard
                           approval={approval}
+                          failure={approvalFailure}
+                          retryApproved={approvalDecision}
                           onResolve={async (approved) => {
+                            setApprovalFailure(null)
+                            setApprovalDecision(approved)
                             try {
-                              await chatApi.resolveApproval(threadId, approval.approvalId, approved)
-                            } finally {
-                              setHistoryToken((token) => token + 1)
+                              await chatRegistry.resolveApproval(threadId, approval.approvalId, approved)
+                            } catch (error) {
+                              setApprovalFailure(describeError(error))
+                              throw error
                             }
+                            void onThreadChanged()
                           }}
                         />
                       ) : null}
@@ -265,7 +276,7 @@ export function ChatThread({ threadId, hasTitle, onThreadChanged }: ChatThreadPr
           <PromptInput onSubmit={submit}>
             <PromptInputTextarea
               aria-label="Ask about a filing"
-              disabled={busy}
+              disabled={busy || !historyReady}
               onChange={(event) => setInput(event.target.value)}
               placeholder="Ask about a filing…"
               ref={composerRef}
@@ -276,7 +287,7 @@ export function ChatThread({ threadId, hasTitle, onThreadChanged }: ChatThreadPr
                 Answers cite the filings they come from
               </span>
               <PromptInputSubmit
-                disabled={!busy && !input.trim()}
+                disabled={!busy && (!historyReady || !input.trim())}
                 onStop={stop}
                 status={busy ? 'streaming' : 'ready'}
               />

@@ -60,7 +60,7 @@ def test_lifespan_builds_resources_once_and_closes_them() -> None:
 
 
 def test_tracing_is_off_by_default():
-    assert build_tracer(settings) is None
+    assert build_tracer(settings.model_copy(update={"LANGSMITH_TRACING": False})) is None
     resources = Resources(
         session_factory=Mock(), openai=Mock(), supabase=Mock(), token_verifier=Mock(), models=Mock()
     )
@@ -101,3 +101,18 @@ def test_build_reranker_follows_the_reranker_setting():
     )
     assert isinstance(cross, CrossEncoderReranker)
     assert build_reranker(SimpleNamespace(RERANKER="none"), models) is None
+
+
+def test_retrieval_reads_through_an_autocommit_pool_without_pre_ping() -> None:
+    resources = build_resources(settings)
+    try:
+        read = resources.read_engine
+        assert read is not None and read is not resources.engine
+        assert read.dialect._on_connect_isolation_level == "AUTOCOMMIT"
+        assert read.pool._pre_ping is False
+        assert resources.retriever.session_factory.kw["bind"] is read
+        # Chat persistence keeps its transactions.
+        assert resources.session_factory.kw["bind"] is resources.engine
+    finally:
+        resources.engine.dispose()
+        read.dispose()

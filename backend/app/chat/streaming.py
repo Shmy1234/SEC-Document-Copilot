@@ -3,6 +3,7 @@
 import asyncio
 import json
 from collections.abc import AsyncIterator
+from uuid import uuid4
 
 import structlog
 
@@ -57,7 +58,7 @@ async def stream_chat_turn(
     task = asyncio.create_task(drain())
     _running_turns.add(task)
     task.add_done_callback(_release_turn)
-    yield _event({"type": "start", "messageId": "assistant-message"})
+    yield _event({"type": "start", "messageId": str(uuid4())})
 
     answered = False
     while (update := await queue.get()) is not _DONE:
@@ -68,6 +69,10 @@ async def stream_chat_turn(
             yield _event({"type": "data-route", "data": {"route": update.route}})
         elif isinstance(update, AnswerEvent):
             answered = True
+            if update.message_id is not None:
+                yield _event(
+                    {"type": "message-metadata", "messageMetadata": {"savedId": update.message_id}}
+                )
             async for event in _answer_content_events(update.answer, chunk_size):
                 yield event
         elif isinstance(update, ApprovalEvent):

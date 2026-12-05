@@ -58,7 +58,12 @@ class FakeStore:
     async def append_grounded_answer(self, thread_id, content, message_data, citations):
         self.grounded_calls.append((thread_id, content, message_data, citations))
         self.messages.append(
-            {"role": "assistant", "content": content, "message_data": message_data}
+            {
+                "id": str(uuid4()),
+                "role": "assistant",
+                "content": content,
+                "message_data": message_data,
+            }
         )
         return self.messages[-1]
 
@@ -870,3 +875,9 @@ def test_resuming_an_unknown_approval_is_rejected():
     turn, _, _, _ = _approval_setup()
     with pytest.raises(ApprovalNotFoundError):
         _collect(turn.resume(thread_id=uuid4(), approval_id="nope", decision={"approved": True}))
+
+
+def test_grounded_answer_event_carries_saved_message_id():
+    events, store, _ = run(models("quick_rag", quick=[quick_answer()]))
+    answer = next(event for event in events if isinstance(event, AnswerEvent))
+    assert answer.message_id == store.messages[-1]["id"]

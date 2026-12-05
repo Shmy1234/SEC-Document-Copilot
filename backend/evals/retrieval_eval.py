@@ -78,7 +78,8 @@ async def main() -> None:
         report = {}
         for name in args.rerankers.split(","):
             retriever = DocumentRetriever(
-                session_factory=resources.session_factory,
+                # The production retriever's read-only pool, so latency matches serving.
+                session_factory=resources.retriever.session_factory,
                 embedder=embedder,
                 reranker=rerankers[name],
             )
