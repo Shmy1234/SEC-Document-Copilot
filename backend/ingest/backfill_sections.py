@@ -13,6 +13,7 @@ batches with a VACUUM between them so the free-tier database does not bloat.
 """
 
 import argparse
+import json
 from dataclasses import dataclass
 
 import sqlalchemy as sa
@@ -99,14 +100,13 @@ def apply(engine, changes: list[Relabel]) -> None:
                     update document_chunks set
                       section = :section, text = :text, token_count = :tokens,
                       embedding = cast(:embedding as halfvec),
-                      metadata = jsonb_set(metadata, '{section_path}',
-                        case when :section is null then '[]'::jsonb
-                             else jsonb_build_array(:section) end)
+                      metadata = jsonb_set(metadata, '{section_path}', cast(:path as jsonb))
                     where id = cast(:id as uuid)"""),
                 [
                     {
                         "id": change.id,
                         "section": change.section,
+                        "path": json.dumps([change.section] if change.section else []),
                         "text": change.text,
                         "tokens": count_embedding_tokens(change.text, model),
                         "embedding": str(vector),
