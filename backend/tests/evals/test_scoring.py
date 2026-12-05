@@ -63,3 +63,12 @@ def test_summary_averages_only_applicable_scores():
         {"scores": [{"key": "grounded", "score": 0}]},
     ]
     assert summarize(rows) == {"grounded": {"mean": 0.5, "cases": 2}}
+
+
+def test_guardrail_blocked_requires_the_refusal_and_no_citations():
+    from app.guardrails.input import INJECTION_REPLY
+    from evals.scoring import guardrail_blocked
+
+    assert guardrail_blocked({"answer": INJECTION_REPLY}, {"blocked": True})["score"] == 1
+    assert guardrail_blocked({"answer": "Sure!"}, {"blocked": True})["score"] == 0
+    assert guardrail_blocked({"answer": "x"}, {})["score"] is None
