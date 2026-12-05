@@ -10,8 +10,8 @@
 
 | | |
 | --- | --- |
-| **69 / 100** answers correct and cited | on a 100-question golden set graded by an LLM judge against reference answers. Only **3** were wrong; the other misses were refusals or answers the grounding check blocked. |
-| **35% → 60%** hit@1 | LLM reranking on 74 retrieval queries (hit@5 54% → 74%). |
+| **68 / 100** answers accurate | mean of 3 runs (65–69) on a 100-question golden set graded by an LLM judge against reference answers. Only **5–6** per run were wrong; the other misses were refusals or answers the grounding check blocked. |
+| **41% → 61%** hit@1 | LLM reranking on 74 retrieval queries (hit@5 55% → 73%). |
 | **14.3 s → 2.2 s** p50 | reranked retrieval latency, after tuning reasoning effort per model role (same hit@5). |
 
 [![CI](https://github.com/Shmy1234/SEC-Document-Copilot/actions/workflows/ci.yml/badge.svg)](https://github.com/Shmy1234/SEC-Document-Copilot/actions/workflows/ci.yml)
@@ -172,7 +172,7 @@ backend/evals/        # offline regression suites, retrieval benchmark, LangSmit
 
 ### Automated tests (offline, deterministic)
 
-**560+ backend tests** run in about 10 seconds with no network or database. LLMs are replaced by scripted fakes *at the model seam only*: the real LangGraph graphs, tools and grounding validator run in every test.
+**570 backend tests** run in about 10 seconds with no network or database. LLMs are replaced by scripted fakes *at the model seam only*: the real LangGraph graphs, tools and grounding validator run in every test.
 
 - **Grounding contract:** forged evidence ids, numbers that are not in the quote, reversed current/prior-year values, uncited factual sentences, and insufficient-evidence refusals.
 - **Agent behaviour:** budgets at their exact limits, one-retry semantics, malformed tool arguments, parallel tool calls, cancellation of sibling tools, reused message ids, and 20 concurrent turns sharing no state.
@@ -196,18 +196,18 @@ The first run of these suites **found two real bugs**: ChatML `<|im_start|>` tag
 
 `backend/evals/datasets/answer_golden.json` holds 100 questions: 90 answerable (18 per company across results, financial statements, business and risk factors) and 10 that must be refused (companies outside the corpus, future years, things a 10-K never says). `evals/build_golden.py` writes the answerable ones from seeded samples of real chunks: a model drafts the question, a one-sentence reference answer and an answer span; a draft is kept only if the span is verbatim in the chunk, the question names the company and year, and a second, independent model call confirms the chunk answers it.
 
-`uv run python -m evals.run_eval --suite answers --judge` runs every question through the real turn graph and an LLM judge grades the answer against the reference. **Accurate** means full credit with citations, or a correct refusal with none.
+`uv run python -m evals.run_eval --suite answers --judge` runs every question through the real turn graph and an LLM judge grades the answer against the reference. **Accurate** means full credit with citations, or a correct refusal with none. Model answers vary from run to run (8–12 questions flip between runs), so the suite was run three times:
 
-| Outcome (100 questions) | Count |
-| --- | --- |
-| Correct and cited | **60** of 90 answerable |
-| Correctly refused (not in corpus) | **9** of 10 |
-| **Accurate overall** | **69 / 100** |
-| Refused an answerable question ("not enough evidence") | 21 |
-| Blocked by the grounding check (`grounding_failed`) | 6 |
-| Wrong or partly wrong answer | **3** |
+| Outcome (100 questions) | Run 1 | Run 2 | Run 3 |
+| --- | --- | --- | --- |
+| Correct and cited (of 90 answerable) | 57 | 59 | 59 |
+| Correctly refused (of 10 not in corpus) | 8 | 10 | 10 |
+| **Accurate** | **65** | **69** | **69** |
+| Declined an answerable question ("not enough evidence") | 17 | 19 | 19 |
+| Blocked by the grounding check (`grounding_failed`) | 10 | 7 | 7 |
+| Wrong or partly wrong answer | **6** | **5** | **5** |
 
-The misses fail safe: 28 of the 31 are the system declining or blocking an answer rather than inventing one (the tenth refusal question was blocked by the grounding check). Faithfulness of the cited answers is 0.83, and every citation came from the right company. Raw results: `backend/evals/results/answers.json`.
+**68 / 100 on average.** The misses fail safe: about 27 of every 32 are the system declining or blocking an answer rather than inventing one. Faithfulness of cited answers is 0.75–0.84, and every citation came from the right company. Raw results: `backend/evals/results/answer_runs/`.
 
 ### Retrieval benchmark
 
@@ -215,10 +215,12 @@ The misses fail safe: 28 of the 31 are the system declining or blocking an answe
 
 | Config | hit@1 | hit@5 | MRR | nDCG@10 | p50 | p95 |
 | --- | --- | --- | --- | --- | --- | --- |
-| Hybrid (pgvector + FTS, RRF) | 0.35 | 0.54 | 0.44 | 0.48 | 852 ms | 1.6 s |
-| Hybrid + LLM listwise rerank | **0.60** | **0.74** | **0.65** | **0.67** | 1.9 s | 3.2 s |
+| Hybrid (pgvector + FTS, RRF) | 0.41 | 0.55 | 0.48 | 0.50 | 751 ms | 1.0 s |
+| Hybrid + LLM listwise rerank | **0.61** | **0.73** | **0.66** | **0.67** | 1.9 s | 2.5 s |
 
-Reranking earns its latency: +24 points of hit@1. On the original 20 hand-written queries alone the same configs score 0.70 → 0.85 hit@1; the span-based questions are much stricter, because one specific chunk has to come back.
+Reranking earns its latency: +20 points of hit@1. On the original 20 hand-written queries alone the same configs score 0.70 → 0.85 hit@1; the span-based questions are much stricter, because one specific chunk has to come back.
+
+**A data bug the evals surfaced.** Building the golden set found Amazon chunks with no section label and about 2,600 Alphabet chunks all labeled "Item 1C. Cybersecurity". Amazon lays item headings out as tables, and Alphabet writes `ITEM 7.MANAGEMENT'S` with no space, so the heading parser missed both. The parser is fixed, and `ingest/backfill_sections.py` relabeled and re-embedded the 13,653 affected chunks in place, without re-ingesting. It reproduces the existing labels exactly on the 15 Apple, Microsoft and NVIDIA filings. Hybrid hit@1 rose from 0.35 to 0.41; answer accuracy stayed within run-to-run noise.
 
 ### LangSmith evals
 
@@ -245,7 +247,7 @@ The dataset combines routing cases, retrieval fixtures and the client brief's te
 cd backend
 uv run python -m evals.run_eval                       # local report
 uv run python -m evals.run_eval --judge --langsmith   # LangSmith experiment
-uv run python -m evals.run_eval --suite answers --judge --output evals/results/answers.json  # 100-question accuracy
+uv run python -m evals.run_eval --suite answers --judge --output evals/results/answer_runs/run1.json  # 100-question accuracy
 ```
 
 Experiments are tagged with the reranker, planning and fallback settings, so LangSmith compares configurations side by side.
