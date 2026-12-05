@@ -182,7 +182,7 @@ def harness():
         return USER
 
     async def resources():
-        return SimpleNamespace(models=h.models, callbacks=[], moderator=None)
+        return SimpleNamespace(models=h.models, callbacks=[], moderator=None, answer_cache=None)
 
     async def store():
         return h.store

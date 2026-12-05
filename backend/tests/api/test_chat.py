@@ -123,7 +123,7 @@ def use_models(route: ModelRouteDecision | None, *, quick=(), research=None) -> 
         quick_answer=Scripted(*quick),
         research=research or Scripted(),
     )
-    resources = SimpleNamespace(models=models, callbacks=[], moderator=None)
+    resources = SimpleNamespace(models=models, callbacks=[], moderator=None, answer_cache=None)
     app.dependency_overrides[get_resources] = lambda: resources
     return models
 

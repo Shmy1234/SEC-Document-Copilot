@@ -220,7 +220,7 @@ async def offline_app(models: Models, retriever: Retriever, store: Store):
     factory.side_effect = AssertionError("the fake retriever must not open a DB session")
 
     def build_retriever(*, session_factory, embedder, reranker=None):
-        adapters.append((session_factory, embedder._client))
+        adapters.append((session_factory, getattr(embedder, "_inner", embedder)._client))
         return retriever
 
     state = app.state._state.copy()

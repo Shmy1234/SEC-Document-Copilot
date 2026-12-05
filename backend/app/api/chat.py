@@ -63,6 +63,7 @@ def get_chat_turn(
             retriever=retriever,
             grounding_validator=grounding_validator,
             moderator=resources.moderator,
+            answer_cache=resources.answer_cache,
         ),
         callbacks=resources.callbacks,
     )

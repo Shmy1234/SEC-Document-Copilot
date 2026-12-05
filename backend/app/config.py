@@ -33,6 +33,10 @@ class Settings(BaseSettings):
     CROSS_ENCODER_MODEL: str = "BAAI/bge-reranker-base"
     # Decompose deep-research questions into parallel sub-query searches.
     AGENTIC_PLANNING: bool = True
+    # Semantic answer cache (in-process; use Redis for more than one replica).
+    SEMANTIC_CACHE: bool = True
+    SEMANTIC_CACHE_THRESHOLD: float = 0.95
+    SEMANTIC_CACHE_TTL_SECONDS: int = 3600
     ALLOWED_ORIGINS: str = "http://localhost:5173"
     # LangSmith reads these from os.environ itself; they are mirrored here and the
     # tracer is built explicitly from them so .env values are honoured.
