@@ -7,7 +7,7 @@ snapshots are taken inside the running loop, before asyncio.run can clean up.
 import asyncio
 import json
 from datetime import date
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
@@ -72,7 +72,7 @@ class Store:
 
     async def append_grounded_answer(self, thread_id, content, message_data, citations):
         self.answers.append((thread_id, content, message_data, citations))
-        return {"content": content}
+        return {"id": str(uuid4()), "content": content}
 
 
 class Retriever:
