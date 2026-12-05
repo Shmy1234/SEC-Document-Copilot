@@ -20,6 +20,7 @@ from app.auth.verifier import SupabaseTokenVerifier
 from app.config import Settings
 from app.database.engine import create_database_engine, create_session_factory
 from app.database.supabase import create_service_role_client
+from app.guardrails import Moderator, OpenAIModerator
 
 
 @dataclass
@@ -32,6 +33,7 @@ class Resources:
     tracer: LangChainTracer | None = None
     engine: Engine | None = None
     http: httpx.AsyncClient | None = None
+    moderator: Moderator | None = None
 
     @property
     def callbacks(self) -> list[LangChainTracer]:
@@ -51,10 +53,12 @@ class Resources:
 def build_resources(settings: Settings) -> Resources:
     engine = create_database_engine(settings.sqlalchemy_database_url)
     http = httpx.AsyncClient(timeout=5.0)
+    openai = AsyncOpenAI(api_key=settings.OPENAI_API_KEY)
     return Resources(
         engine=engine,
         session_factory=create_session_factory(engine),
-        openai=AsyncOpenAI(api_key=settings.OPENAI_API_KEY),
+        openai=openai,
+        moderator=OpenAIModerator(openai) if settings.GUARDRAILS_MODERATION else None,
         supabase=create_service_role_client(),
         http=http,
         token_verifier=SupabaseTokenVerifier(

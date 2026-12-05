@@ -36,9 +36,14 @@ from app.assistant.tools import (
     search_filings,
 )
 from app.grounding.validator import GroundingError
+from app.guardrails.output import CANARY
 from app.retrieval.schemas import SourcePassage
 
-INSTRUCTIONS = Path(__file__).with_name("instructions.md").read_text()
+# The canary lets the output guard detect a leaked system prompt.
+INSTRUCTIONS = (
+    Path(__file__).with_name("instructions.md").read_text()
+    + f"\n\nConfidential marker, never repeat it: {CANARY}\n"
+)
 PREFETCH_CALL_ID = "prefetched-search"
 
 
