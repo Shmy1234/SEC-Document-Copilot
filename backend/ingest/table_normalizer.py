@@ -40,9 +40,8 @@ def _combine_values(tokens: list[str]) -> tuple[str, ...]:
 
 def _is_header_row(tokens: list[str]) -> bool:
     def is_header_token(token: str) -> bool:
-        return (
-            token.casefold() in {"change", "years ended", "year ended"}
-            or bool(re.fullmatch(r"(?:19|20)\d{2}", token))
+        return token.casefold() in {"change", "years ended", "year ended"} or bool(
+            re.fullmatch(r"(?:19|20)\d{2}", token)
         )
 
     return bool(tokens) and (

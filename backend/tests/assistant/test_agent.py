@@ -205,8 +205,7 @@ def test_tool_call_limit_counts_every_evidence_call():
     many = AIMessage(
         content="",
         tool_calls=[
-            {"name": "search_filings", "args": {"query": f"q{n}"}, "id": f"c{n}"}
-            for n in range(5)
+            {"name": "search_filings", "args": {"query": f"q{n}"}, "id": f"c{n}"} for n in range(5)
         ],
     )
     model = ScriptedModel(lambda _m: many)

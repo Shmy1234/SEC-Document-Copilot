@@ -94,7 +94,9 @@ class GroundingValidator:
         for citation in answer.citations:
             evidence = evidence_candidates.get(citation.evidence_id)
             if evidence is None:
-                raise GroundingError("citation refers to evidence that was not registered for this run")
+                raise GroundingError(
+                    "citation refers to evidence that was not registered for this run"
+                )
             selected.append(evidence)
 
         relevant: list[EvidenceCandidate] = []
@@ -247,8 +249,13 @@ class GroundingValidator:
             return
         available = cls._financial_numbers(" ".join(quotes), include_plain_thousands=True)
         for value, unit in required:
-            if not any(cls._numbers_match(value, unit, candidate, candidate_unit) for candidate, candidate_unit in available):
-                raise GroundingError("answer contains a financial number not supported by citation evidence")
+            if not any(
+                cls._numbers_match(value, unit, candidate, candidate_unit)
+                for candidate, candidate_unit in available
+            ):
+                raise GroundingError(
+                    "answer contains a financial number not supported by citation evidence"
+                )
 
     @classmethod
     def _validate_financial_number_order(cls, answer: str, quotes: Sequence[str]) -> None:

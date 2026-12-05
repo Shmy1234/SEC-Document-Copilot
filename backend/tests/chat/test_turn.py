@@ -57,7 +57,9 @@ class FakeStore:
 
     async def append_grounded_answer(self, thread_id, content, message_data, citations):
         self.grounded_calls.append((thread_id, content, message_data, citations))
-        self.messages.append({"role": "assistant", "content": content, "message_data": message_data})
+        self.messages.append(
+            {"role": "assistant", "content": content, "message_data": message_data}
+        )
         return self.messages[-1]
 
 
@@ -116,7 +118,10 @@ def submit(answer=FACT):
         tool_calls=[
             {
                 "name": "submit_answer",
-                "args": {"answer": answer, "citations": [{"evidence_id": evidence_ids(messages)[0]}]},
+                "args": {
+                    "answer": answer,
+                    "citations": [{"evidence_id": evidence_ids(messages)[0]}],
+                },
                 "id": str(uuid4()),
             }
         ],
@@ -323,7 +328,9 @@ def test_every_route_persists_route_and_timing(route):
         research=[submit()],
     )
 
-    _, store, _ = run(chat_models, question="How does this app work?" if route == "direct" else QUESTION)
+    _, store, _ = run(
+        chat_models, question="How does this app work?" if route == "direct" else QUESTION
+    )
 
     message_data = store.grounded_calls[0][2]
     assert message_data["route"] == route
@@ -367,6 +374,7 @@ def test_grounding_failure_persists_a_typed_failure_not_an_answer():
 
 def test_research_limit_is_a_processing_failure():
     store = FakeStore()
+
     def loop(_messages):
         return AIMessage(
             content="",
@@ -407,8 +415,7 @@ def test_instant_answer_is_published_before_saving_and_rag_answers_after():
 
     def order(events):
         return [
-            "answer" if isinstance(e, AnswerEvent) else getattr(e, "stage", "route")
-            for e in events
+            "answer" if isinstance(e, AnswerEvent) else getattr(e, "stage", "route") for e in events
         ]
 
     assert order(instant).index("answer") < order(instant).index("saving")

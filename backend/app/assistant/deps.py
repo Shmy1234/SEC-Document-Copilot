@@ -57,9 +57,7 @@ class DocumentAgentDeps:
     def add_chunk(self, chunk: ChunkReference) -> None:
         if self.has_chunk(chunk.chunk_id):
             return
-        self.retrieved_passages.append(
-            SourcePassage(center=FusedChunk(chunk=chunk, rrf_score=0.0))
-        )
+        self.retrieved_passages.append(SourcePassage(center=FusedChunk(chunk=chunk, rrf_score=0.0)))
 
     def register_passage_evidence(
         self,

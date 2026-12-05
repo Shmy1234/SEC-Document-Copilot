@@ -87,10 +87,13 @@ class FakeClient:
         self.rpc_calls.append((name, params))
         thread_id = str(params["p_thread_id"])
         messages = self.tables.setdefault("chat_messages", [])
-        position = max(
-            (int(row["position"]) for row in messages if row["thread_id"] == thread_id),
-            default=-1,
-        ) + 1
+        position = (
+            max(
+                (int(row["position"]) for row in messages if row["thread_id"] == thread_id),
+                default=-1,
+            )
+            + 1
+        )
         message = {
             "id": str(uuid4()),
             "thread_id": thread_id,
@@ -148,11 +151,7 @@ async def test_chat_store_ensures_authenticated_user_profile(ids) -> None:
 @pytest.mark.anyio
 async def test_chat_store_rejects_thread_owned_by_another_user(ids) -> None:
     user_id, other_user_id, thread_id = ids
-    client = FakeClient(
-        {
-            "chat_threads": [{"id": str(thread_id), "user_id": str(other_user_id)}]
-        }
-    )
+    client = FakeClient({"chat_threads": [{"id": str(thread_id), "user_id": str(other_user_id)}]})
 
     with pytest.raises(ForbiddenThreadError):
         await ChatStore(client).get_thread(user_id, thread_id)
@@ -179,9 +178,7 @@ async def test_chat_store_deletes_only_the_requested_thread(ids) -> None:
 @pytest.mark.anyio
 async def test_chat_store_refuses_to_delete_another_users_thread(ids) -> None:
     user_id, other_user_id, thread_id = ids
-    client = FakeClient(
-        {"chat_threads": [{"id": str(thread_id), "user_id": str(other_user_id)}]}
-    )
+    client = FakeClient({"chat_threads": [{"id": str(thread_id), "user_id": str(other_user_id)}]})
 
     with pytest.raises(ForbiddenThreadError):
         await ChatStore(client).delete_thread(user_id, thread_id)
@@ -201,9 +198,7 @@ async def test_chat_store_appends_message_after_existing_position(ids) -> None:
         }
     )
 
-    row = await ChatStore(client).append_message(
-        thread_id, "assistant", "Hello", {"phase": 3}
-    )
+    row = await ChatStore(client).append_message(thread_id, "assistant", "Hello", {"phase": 3})
 
     assert row["position"] == 2
     assert row["content"] == "Hello"

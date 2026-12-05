@@ -12,7 +12,9 @@ from app.grounding.evidence import build_evidence_candidates
 from app.grounding.validator import GroundingValidator
 from app.retrieval.schemas import SourcePassage
 
-INSUFFICIENT_EVIDENCE_ANSWER = "The corpus does not contain enough evidence to answer that question."
+INSUFFICIENT_EVIDENCE_ANSWER = (
+    "The corpus does not contain enough evidence to answer that question."
+)
 
 QUICK_RAG_INSTRUCTIONS = """Answer the question only from the supplied evidence candidates.
 Return concise text and select the evidence ids whose exact quotes support every factual sentence.

@@ -133,7 +133,9 @@ def test_unexpected_failure_is_logged_with_its_stage(monkeypatch):
 
     collect(scripted(StageEvent("searching"), error=RuntimeError("database unavailable")))
 
-    assert logged == [("chat_turn_failed", {"error_code": "processing_failed", "stage": "searching"})]
+    assert logged == [
+        ("chat_turn_failed", {"error_code": "processing_failed", "stage": "searching"})
+    ]
 
 
 def test_turn_that_ends_without_an_answer_fails_closed():

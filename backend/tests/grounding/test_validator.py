@@ -302,7 +302,9 @@ def test_validator_removes_extra_citation_that_supports_no_financial_figure():
             "center": passage().center.model_copy(
                 update={
                     "chunk": passage().center.chunk.model_copy(
-                        update={"text": "Services revenue was 109,158, compared with 96,169 and 85,200."}
+                        update={
+                            "text": "Services revenue was 109,158, compared with 96,169 and 85,200."
+                        }
                     )
                 }
             )
@@ -360,7 +362,9 @@ def test_validator_rejects_wrong_selected_evidence_even_when_support_exists_in_p
             "center": passage().center.model_copy(
                 update={
                     "chunk": passage().center.chunk.model_copy(
-                        update={"text": "Services revenue was 109,158, compared with 96,169 and 85,200."}
+                        update={
+                            "text": "Services revenue was 109,158, compared with 96,169 and 85,200."
+                        }
                     )
                 }
             )

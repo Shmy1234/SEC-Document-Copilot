@@ -75,9 +75,7 @@ async def call_model(state: ResearchState, runtime: Runtime[ResearchContext]) ->
     requests = state.get("requests", 0)
     if requests >= runtime.context.limits.request_limit:
         raise ResearchLimitExceeded("model request limit reached")
-    reply = await runtime.context.model.ainvoke(
-        [SystemMessage(INSTRUCTIONS), *state["messages"]]
-    )
+    reply = await runtime.context.model.ainvoke([SystemMessage(INSTRUCTIONS), *state["messages"]])
     if not reply.tool_calls:
         # Tools are forced, so a bare text reply means the provider ignored the
         # contract; there is no structured answer to ground.
