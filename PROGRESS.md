@@ -5,6 +5,7 @@ Factory setup on the existing repo (branch `human/factory-setup`), then the fron
 
 ## Done (verified)
 - Working app: FastAPI/LangGraph backend, React SPA, evals (see README).
+- `./verify --full` green locally (Windows, 569 backend tests, offline evals, frontend tests and build).
 - Factory layer added: `./verify`, guard, protected paths, skills, engineering docs, verify CI.
 
 ## In progress
@@ -20,6 +21,7 @@ Nothing.
 
 ## Gotchas / do not
 - pnpm only; frontend is Vite, not Next.js. Local tools: `uv`, `pnpm` 10, Node 22.
+- Backend pins Python 3.12 in `backend/.python-version`; on Windows put the uv and pnpm install folders on PATH before running `./verify`.
 - Old comments stay; do not add comments in new or changed code.
 
 ## How to verify
