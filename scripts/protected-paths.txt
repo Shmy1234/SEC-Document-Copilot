@@ -1,0 +1,15 @@
+acceptance/**
+.github/**
+scripts/guard.py
+scripts/protected-paths.txt
+verify
+AGENTS.md
+CLAUDE.md
+backend/pyproject.toml
+backend/uv.lock
+backend/evals/thresholds.json
+frontend/package.json
+frontend/pnpm-lock.yaml
+frontend/eslint.config.js
+.claude/**
+.devcontainer/**
