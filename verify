@@ -2,10 +2,17 @@
 set -u
 cd "$(dirname "$0")" || exit 2
 MODE="${1:---fast}"
+export PYTHONUTF8=1
 
 if [ -x .venv/Scripts/python.exe ]; then PY=.venv/Scripts/python.exe
 elif [ -x .venv/bin/python ]; then PY=.venv/bin/python
-else PY="${PYTHON:-python3}"; command -v "$PY" >/dev/null 2>&1 || PY=python; fi
+else
+  PY="${PYTHON:-}"
+  for candidate in python3 python; do
+    [ -n "$PY" ] && break
+    "$candidate" -c "" >/dev/null 2>&1 && PY=$candidate
+  done
+fi
 
 STAMP=$(date -u +%Y%m%dT%H%M%SZ)
 OUT="$PWD/artifacts/verify/$STAMP"
