@@ -32,8 +32,10 @@ import {
 } from '@/components/chat/chat-errors'
 import {
   messageApproval,
+  messageCitations,
   messageErrorCode,
   messageId,
+  messageRoute,
   messageStages,
   messageText,
 } from '@/components/chat/message-format'
@@ -136,6 +138,13 @@ export function ChatThread({ threadId, hasTitle, onThreadChanged }: ChatThreadPr
     [],
   )
 
+  const selectedMessage = selected
+    ? messages.find((message) => messageId(message) === selected.messageId)
+    : undefined
+  const selectedCitationIndexes = selectedMessage
+    ? messageCitations(selectedMessage).map((citation) => citation.citation_index)
+    : []
+
   const lastMessage = messages.at(-1)
   // Turn failures render beside the turn that failed; only transport and history
   // problems belong at the bottom of the thread.
@@ -183,7 +192,7 @@ export function ChatThread({ threadId, hasTitle, onThreadChanged }: ChatThreadPr
                   if (message.role !== 'assistant') {
                     return (
                       <div className="flex justify-end" key={messageId(message)}>
-                        <div className="max-w-[75%] whitespace-pre-wrap [overflow-wrap:anywhere] rounded-xl bg-primary px-3.5 py-2.5 text-primary-foreground">
+                        <div className="max-w-[75%] whitespace-pre-wrap [overflow-wrap:anywhere] rounded-xl border bg-muted px-3.5 py-2.5 text-foreground">
                           {messageText(message)}
                         </div>
                       </div>
@@ -241,7 +250,12 @@ export function ChatThread({ threadId, hasTitle, onThreadChanged }: ChatThreadPr
                   )
                 })}
 
-                {busy ? <RunStatus stages={stages} /> : null}
+                {busy ? (
+                  <RunStatus
+                    route={lastMessage?.role === 'assistant' ? messageRoute(lastMessage) : null}
+                    stages={stages}
+                  />
+                ) : null}
 
                 {activeError ? (
                   <ErrorNotice
@@ -296,7 +310,16 @@ export function ChatThread({ threadId, hasTitle, onThreadChanged }: ChatThreadPr
         </div>
       </div>
 
-      {selected ? <EvidencePanel onClose={closeEvidence} selection={selected} /> : null}
+      {selected ? (
+        <EvidencePanel
+          citationIndexes={selectedCitationIndexes}
+          onClose={closeEvidence}
+          onNavigate={(citationIndex) =>
+            setSelected((current) => (current ? { ...current, citationIndex } : current))
+          }
+          selection={selected}
+        />
+      ) : null}
     </div>
   )
 }

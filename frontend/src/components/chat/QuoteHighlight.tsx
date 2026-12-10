@@ -1,40 +1,10 @@
 import { useEffect, useRef } from 'react'
 
+import { findQuote } from '@/components/chat/quote-match'
+
 type QuoteHighlightProps = {
   chunkText: string
   quotedText: string
-}
-
-/** Collapses whitespace so a quote still matches when the chunk wraps differently. */
-function findQuote(chunkText: string, quotedText: string): [number, number] | null {
-  const needle = quotedText.trim()
-  if (!needle) return null
-
-  const direct = chunkText.indexOf(needle)
-  if (direct !== -1) return [direct, direct + needle.length]
-
-  const normalizedNeedle = needle.replace(/\s+/g, ' ').toLowerCase()
-  let normalized = ''
-  const indexMap: number[] = []
-  let lastWasSpace = false
-
-  for (let index = 0; index < chunkText.length; index += 1) {
-    const isSpace = /\s/.test(chunkText[index])
-    if (isSpace) {
-      if (lastWasSpace) continue
-      normalized += ' '
-      lastWasSpace = true
-    } else {
-      normalized += chunkText[index].toLowerCase()
-      lastWasSpace = false
-    }
-    indexMap.push(index)
-  }
-
-  const found = normalized.indexOf(normalizedNeedle)
-  if (found === -1) return null
-  const end = found + normalizedNeedle.length - 1
-  return [indexMap[found], indexMap[Math.min(end, indexMap.length - 1)] + 1]
 }
 
 /**
@@ -47,7 +17,7 @@ export function QuoteHighlight({ chunkText, quotedText }: QuoteHighlightProps) {
   const range = findQuote(chunkText, quotedText)
 
   useEffect(() => {
-    markRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    markRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
   }, [chunkText, quotedText])
 
   if (!range) {
@@ -59,7 +29,7 @@ export function QuoteHighlight({ chunkText, quotedText }: QuoteHighlightProps) {
     <p className="whitespace-pre-wrap leading-relaxed">
       <span className="text-muted-foreground">{chunkText.slice(0, start)}</span>
       <mark
-        className="rounded-sm bg-foreground/10 px-0.5 text-foreground ring-1 ring-foreground/20"
+        className="rounded-sm bg-highlight px-0.5 text-foreground ring-1 ring-brand/50"
         ref={markRef}
       >
         {chunkText.slice(start, end)}
