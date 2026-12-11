@@ -8,13 +8,13 @@ Analysts need to defend an answer, not just find one. This project connects a st
 
 ## Try it in a minute
 
-With Node.js 22+ and pnpm installed, run from the repository root:
+With Node.js 22+ installed, run from the repository root. The launcher uses pnpm if it needs to install frontend dependencies.
 
 ```sh
 node scripts/demo.mjs
 ```
 
-This seeds four scenarios from a checked-in evaluation recording, installs frontend dependencies if needed, and opens **http://127.0.0.1:5173/demo** (or the next available port). Stop with Ctrl+C. The command requires network access only if dependencies need installing.
+This seeds four scenarios from a checked-in evaluation recording, installs frontend dependencies if needed, and asks Vite to open **http://127.0.0.1:5173/demo** (or the next available port). Stop with Ctrl+C. The command requires network access only if dependencies need installing.
 
 1. Choose **Financial lookup** and click **Replay answer**.
 2. Select **Show passage** to inspect the exact recorded citation.
@@ -22,15 +22,15 @@ This seeds four scenarios from a checked-in evaluation recording, installs front
 
 The demo needs no account, database, or API keys. Answers and excerpts are recorded outputs from `backend/evals/results/answer_runs/run1.json`; playback timing is simulated. It supports preset scenarios, rather than arbitrary questions. Share a scenario using its URL, such as `/demo?case=risk`.
 
-![The live workspace showing a grounded answer and its filing evidence](docs/media/grounded-answer.png)
+![Recorded Apple gross margin answer with the selected filing passage beside it in the dark desktop layout](docs/images/replay-desktop-dark.png)
 
-The image shows the live workspace. The credential-free demo is a separate replay view.
+[View the same replay and passage in the light mobile layout](docs/images/replay-mobile-light.png).
 
 ## What the live app does
 
 - Searches the Apple, Microsoft, NVIDIA, Alphabet, and Amazon filing corpus with vector and full-text retrieval, then reranks passages.
 - Routes focused questions to a quick search and broader research to a bounded LangGraph tool loop, with optional approval of research plans. Each answer carries a badge naming the path it took (Instant, Direct, Quick search, Deep research), and a live progress card shows the stage and elapsed time while it runs.
-- Streams answers with citation chips. Selecting a citation opens its quote highlighted in context, nearby passages, filing metadata, a check that the quote appears verbatim in the passage, and an EDGAR link; `[` and `]` step between an answer's citations.
+- Streams answers with citation chips. Selecting a citation opens its quote highlighted in context, nearby passages, filing metadata, a check that the quote appears verbatim in the passage, and an EDGAR link; `[` and `]` step between citations while focus is in the evidence panel. Escape closes it and returns focus to the opening citation.
 - Checks cited quotes against retrieved evidence and checks numerical claims. Grounding failures withhold the answer through a typed error.
 - Uses Supabase email auth, user-owned chat history, row-level security, and backend authorization checks.
 
@@ -105,6 +105,14 @@ pnpm --dir frontend test --run
 pnpm --dir frontend build
 ```
 
+Run the launcher and results checks from the repository root.
+
+```sh
+node --test scripts/demo.test.mjs scripts/results.test.mjs
+```
+
+Vitest runs the browser cases when it finds Chrome or Chromium. Set `CHROME_PATH` to select a browser and `AXE_PATH` to a local axe-core script to include WCAG A and AA rule checks. The chat browser cases use a local mock API. Set `CAPTURE_REPLAY=1` to refresh the screenshots.
+
 Regenerate the demo data with `node scripts/seed-demo.mjs`. [PROGRESS.md](PROGRESS.md) records the checks actually run and outstanding verification.
 
 ## Limits
@@ -113,4 +121,4 @@ Regenerate the demo data with `node scripts/seed-demo.mjs`. [PROGRESS.md](PROGRE
 - The corpus is curated and static. It excludes companies and periods beyond the configured filings. This is a research aid, not investment advice.
 - The replay exposes saved citation excerpts only. Surrounding chunks and original filing links require the live backend.
 - Live evaluations spend API credits and depend on the configured corpus and model behavior. Historical results can change after model or data updates.
-- Hosted deployment, live auth/retrieval, and automated accessibility auditing need separate verification. No public demo deployment is claimed.
+- Hosted deployment, live auth and retrieval, and manual assistive-technology testing need separate verification. No public demo deployment is claimed.
