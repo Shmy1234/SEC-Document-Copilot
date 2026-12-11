@@ -1,5 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
+
+vi.mock('@/lib/env', () => ({ env: { apiBaseUrl: 'http://localhost' } }))
+vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 
 import { RouteBadge } from '../src/components/chat/RouteBadge'
 import { RunStatus } from '../src/components/chat/RunStatus'
