@@ -7,8 +7,8 @@ import { fileURLToPath } from 'node:url'
 
 const artifacts = fileURLToPath(new URL('../../artifacts/', import.meta.url))
 
-export async function until(check) {
-  for (let attempt = 0; attempt < 120; attempt++) {
+export async function until(check, attempts = 120) {
+  for (let attempt = 0; attempt < attempts; attempt++) {
     const value = await check()
     if (value) return value
     await setTimeout(50)
@@ -20,10 +20,13 @@ export async function launchChrome(executable) {
   await mkdir(artifacts, { recursive: true })
   const profile = await mkdtemp(join(artifacts, 'chrome-test-'))
   const chrome = execFile(executable, [
-    '--headless', '--no-sandbox', '--disable-gpu', '--disable-background-networking',
+    '--headless', '--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu', '--disable-background-networking',
     '--no-first-run', '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank',
   ])
-  chrome.on('error', () => {})
+  let diagnostics = ''
+  let launchError
+  chrome.stderr.on('data', (chunk) => { diagnostics = (diagnostics + chunk).slice(-8000) })
+  chrome.on('error', (error) => { launchError = error })
   const exited = once(chrome, 'exit').catch(() => {})
   let socket
 
@@ -40,9 +43,10 @@ export async function launchChrome(executable) {
         return (await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0].trim()
       } catch (error) {
         if (error.code !== 'ENOENT') throw error
-        if (chrome.exitCode !== null) throw new Error('Chrome exited before exposing a debugging port')
+        if (launchError) throw launchError
+        if (chrome.exitCode !== null) throw new Error('Chrome exited before exposing a debugging port: ' + chrome.exitCode)
       }
-    })
+    }, 300)
     const endpoint = new URL('/json/list', 'http:' + '/'.repeat(2) + '127.0.0.1:' + port)
     const [page] = await (await fetch(endpoint)).json()
     socket = new WebSocket(page.webSocketDebuggerUrl)
@@ -109,6 +113,6 @@ export async function launchChrome(executable) {
     }
   } catch (error) {
     await close()
-    throw error
+    throw new Error('Chrome startup failed: ' + error.message + '\n' + diagnostics, { cause: error })
   }
 }
