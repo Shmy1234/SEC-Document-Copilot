@@ -5,7 +5,7 @@ import remarkGfm from 'remark-gfm'
 
 import { QuoteHighlight } from '@/components/chat/QuoteHighlight'
 import { findQuote } from '@/components/chat/quote-match'
-import { stepCitation } from '@/components/chat/citation-nav'
+import { handleCitationKeys, stepCitation } from '@/components/chat/citation-nav'
 import { describeError, type ErrorDescription } from '@/components/chat/chat-errors'
 import { ErrorNotice } from '@/components/common/ErrorNotice'
 import { Button } from '@/components/ui/button'
@@ -284,27 +284,10 @@ export function EvidencePanel({ selection, citationIndexes, onNavigate, onClose 
     const next = stepCitation(citationIndexes, selection.citationIndex, direction)
     if (next !== null && next !== selection.citationIndex) onNavigate(next)
   }
-  const stepRef = useRef(step)
-  useEffect(() => {
-    stepRef.current = step
-  })
-
-  useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') onClose()
-      const target = event.target as HTMLElement | null
-      if (target?.closest('input, textarea, [contenteditable="true"]')) return
-      if (event.key === ']') stepRef.current(1)
-      if (event.key === '[') stepRef.current(-1)
-    }
-    document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
-  }, [onClose])
-
   if (isSheet) {
     return (
       <Sheet onOpenChange={(open) => !open && onClose()} open>
-        <SheetContent className="flex h-[80svh] flex-col p-0" showCloseButton={false} side="bottom">
+        <SheetContent className="flex h-[80svh] flex-col p-0" onKeyDown={(event) => handleCitationKeys(event, step)} showCloseButton={false} side="bottom">
           <SheetTitle className="sr-only">Evidence</SheetTitle>
           <EvidencePanelBody
             citationIndexes={citationIndexes}
@@ -319,14 +302,14 @@ export function EvidencePanel({ selection, citationIndexes, onNavigate, onClose 
   }
 
   return (
-    <aside aria-label="Evidence" className="flex w-[26rem] shrink-0 flex-col border-l bg-sidebar/40">
+    <aside aria-label="Evidence" className="flex w-[26rem] shrink-0 flex-col border-l bg-sidebar/40" onKeyDown={(event) => handleCitationKeys(event, step, onClose)}>
       <EvidencePanelBody
-            citationIndexes={citationIndexes}
-            key={key}
-            onClose={onClose}
-            onStep={step}
-            selection={selection}
-          />
+        citationIndexes={citationIndexes}
+        key={key}
+        onClose={onClose}
+        onStep={step}
+        selection={selection}
+      />
     </aside>
   )
 }
