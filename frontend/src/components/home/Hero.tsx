@@ -1,8 +1,8 @@
 import { motion, useReducedMotion } from 'motion/react'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
 
 import { Logo } from '@/components/brand/Logo'
+import { ThemeToggle } from '@/components/common/ThemeToggle'
 import { Cite, Eyebrow } from '@/components/home/evidence-parts'
 import { StartLink } from '@/components/home/StartLink'
 import { buttonVariants } from '@/components/ui/button'
@@ -129,9 +129,10 @@ export function Hero() {
       {/* Deliberately not a nav bar: a mark, a way in, and nothing else. */}
       <div className="flex items-center justify-between">
         <Logo />
-        <StartLink size="sm" variant="ghost">
-          Sign in
-        </StartLink>
+        <div className="flex items-center gap-1">
+          <ThemeToggle />
+          <StartLink size="sm" variant="ghost">Sign in</StartLink>
+        </div>
       </div>
 
       {/* Title Case in a monospace face is far wider than lowercase, so the
@@ -152,7 +153,7 @@ export function Hero() {
             Explore recorded answers without an account, or sign in to research the corpus.
           </p>
           <div className="flex flex-wrap items-center gap-3">
-            <Link className={buttonVariants({ size: 'lg' })} to="/demo">Try the recorded demo</Link>
+            <a className={buttonVariants({ size: 'lg' })} href="/demo">Try the recorded demo</a>
             <StartLink className="h-11 px-5 text-sm" size="lg" variant="outline">
               Start asking
             </StartLink>

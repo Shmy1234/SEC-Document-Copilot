@@ -4,6 +4,7 @@ export type Theme = 'light' | 'dark' | 'system'
 
 export type ThemeContextValue = {
   theme: Theme
+  resolvedTheme: Exclude<Theme, 'system'>
   setTheme: (theme: Theme) => void
 }
 

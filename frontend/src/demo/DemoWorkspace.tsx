@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowUpRight, Moon, Sun } from 'lucide-react'
+import { ArrowUpRight } from 'lucide-react'
 
-import { useTheme } from '@/app/theme-context'
 import { stepCitation } from '@/components/chat/citation-nav'
 import { Logo } from '@/components/brand/Logo'
-import { Button } from '@/components/ui/button'
+import { ThemeToggle } from '@/components/common/ThemeToggle'
 import { DemoAnswer } from './DemoAnswer'
 import { DemoEvidence, type RecordedCitation } from './DemoEvidence'
 import recordings from './recordings.json'
@@ -15,7 +14,6 @@ function scenarioFromUrl() {
 }
 
 export function DemoWorkspace() {
-  const { theme, setTheme } = useTheme()
   const [scenario, setScenario] = useState(scenarioFromUrl)
   const [phase, setPhase] = useState<'ready' | 'playing' | 'done'>('ready')
   const [selected, setSelected] = useState<RecordedCitation | null>(null)
@@ -54,7 +52,7 @@ export function DemoWorkspace() {
           <Logo />
           <div className="flex items-center gap-3">
             <span className="rounded border border-brand/30 bg-brand/10 px-2 py-1 font-mono text-[0.6875rem] text-brand">RECORDED DEMO</span>
-            <Button aria-label={theme === 'light' ? 'Use dark theme' : 'Use light theme'} onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')} size="icon-sm" variant="ghost">{theme === 'light' ? <Moon /> : <Sun />}</Button>
+            <ThemeToggle />
           </div>
         </div>
       </header>
