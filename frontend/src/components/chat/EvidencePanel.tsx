@@ -1,5 +1,5 @@
 import { BadgeCheck, ChevronDown, ChevronUp, ExternalLink, TriangleAlert, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 
@@ -29,6 +29,7 @@ type EvidencePanelProps = {
 
 type EvidenceBodyProps = Omit<EvidencePanelProps, 'onNavigate'> & {
   onStep: (step: 1 | -1) => void
+  headingRef: RefObject<HTMLHeadingElement | null>
 }
 
 function useCitationSource({ messageId, citationIndex }: SelectedCitation) {
@@ -65,14 +66,13 @@ function useCitationSource({ messageId, citationIndex }: SelectedCitation) {
   }
 }
 
-function EvidencePanelBody({ selection, citationIndexes, onStep, onClose }: EvidenceBodyProps) {
+function EvidencePanelBody({ selection, citationIndexes, headingRef, onStep, onClose }: EvidenceBodyProps) {
   const { source, error, reload } = useCitationSource(selection)
-  const headingRef = useRef<HTMLHeadingElement>(null)
   const position = citationIndexes.indexOf(selection.citationIndex)
 
   useEffect(() => {
     headingRef.current?.focus()
-  }, [])
+  }, [headingRef])
 
   return (
     <>
@@ -270,6 +270,7 @@ function ContextChunk({
  * render the same body, so the verification experience does not fork by viewport.
  */
 export function EvidencePanel({ selection, citationIndexes, onNavigate, onClose }: EvidencePanelProps) {
+  const headingRef = useRef<HTMLHeadingElement>(null)
   const [isSheet, setIsSheet] = useState(() => window.matchMedia('(max-width: 1279px)').matches)
 
   useEffect(() => {
@@ -287,10 +288,11 @@ export function EvidencePanel({ selection, citationIndexes, onNavigate, onClose 
   if (isSheet) {
     return (
       <Sheet onOpenChange={(open) => !open && onClose()} open>
-        <SheetContent className="flex h-[80svh] flex-col p-0" finalFocus={false} initialFocus={(popup) => popup.querySelector<HTMLElement>('h2[tabindex="-1"]') ?? undefined} onKeyDown={(event) => handleCitationKeys(event, step)} showCloseButton={false} side="bottom">
+        <SheetContent className="flex h-[80svh] flex-col p-0" finalFocus={false} initialFocus={headingRef} onKeyDown={(event) => handleCitationKeys(event, step)} showCloseButton={false} side="bottom">
           <SheetTitle className="sr-only">Evidence</SheetTitle>
           <EvidencePanelBody
             citationIndexes={citationIndexes}
+            headingRef={headingRef}
             key={key}
             onClose={onClose}
             onStep={step}
@@ -305,6 +307,7 @@ export function EvidencePanel({ selection, citationIndexes, onNavigate, onClose 
     <aside aria-label="Evidence" className="flex w-[26rem] shrink-0 flex-col border-l bg-sidebar/40" onKeyDown={(event) => handleCitationKeys(event, step, onClose)}>
       <EvidencePanelBody
         citationIndexes={citationIndexes}
+        headingRef={headingRef}
         key={key}
         onClose={onClose}
         onStep={step}
