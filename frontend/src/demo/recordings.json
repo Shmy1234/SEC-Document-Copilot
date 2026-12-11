@@ -1,0 +1,78 @@
+{
+  "recording": "backend/evals/results/answer_runs/run1.json",
+  "cases": [
+    {
+      "id": "margin",
+      "label": "Financial lookup",
+      "scope": "Apple / FY2024",
+      "question": "For Apple, fiscal 2024, did Products gross margin percentage increase or decrease compared to 2023?",
+      "route": "quick_rag",
+      "answer": "Products gross margin percentage increased in fiscal 2024 compared to 2023.",
+      "citations": [
+        {
+          "chunk_id": "5cd821c6-f021-4b0e-af53-ba3462fd66be",
+          "citation_index": 0,
+          "quoted_text": "Section: Item 7. Management’s Discussion and Analysis of Financial Condition and Results of Operations\nProducts gross margin and Products gross margin percentage increased during 2024 compared to 2023 due to cost savings, partially offset by a different Products mix and the weakness in foreign currencies relative to the U.S. dollar.",
+          "citation_label": "AAPL 10-K 2024",
+          "location_label": "Item 7. Management’s Discussion and Analysis of Financial Condition and Results of Operations"
+        }
+      ],
+      "stages": [
+        "routing",
+        "searching",
+        "analyzing",
+        "validating"
+      ],
+      "latency_ms": 4724
+    },
+    {
+      "id": "risk",
+      "label": "Risk disclosure",
+      "scope": "Microsoft / FY2024",
+      "question": "How does Microsoft say increasing use of generative AI models in its internal systems may affect security in fiscal 2024?",
+      "route": "quick_rag",
+      "answer": "Microsoft says that increasing use of generative AI models in its internal systems may create new attack methods for adversaries and that its business policies and internal security controls may not keep pace with these changes as new threats emerge or with emerging cybersecurity regulations worldwide.",
+      "citations": [
+        {
+          "chunk_id": "1fabef02-a9bd-4638-93d2-30e48cf1f4bb",
+          "citation_index": 0,
+          "quoted_text": "M 1A. RISK FACTORS\nOur internal IT environment continues to evolve. Often, we are early adopters of new devices and technologies. We embrace new ways of sharing data and communicating internally and with partners and customers using methods such as social networking and other consumer-oriented technologies. Increasing use of generative AI models in our internal systems may create new attack methods for adversaries. Our business policies and internal security controls may not keep pace with these changes as new threats emerge or the emerging cybersecurity regulations in jurisdictions worldwide.",
+          "citation_label": "MSFT 10-K 2024",
+          "location_label": "ITEM 1A. RISK FACTORS"
+        }
+      ],
+      "stages": [
+        "routing",
+        "searching",
+        "analyzing",
+        "validating"
+      ],
+      "latency_ms": 3062
+    },
+    {
+      "id": "missing",
+      "label": "Missing evidence",
+      "scope": "Outside the corpus",
+      "question": "What was AMD's data center segment revenue in fiscal 2024?",
+      "route": "quick_rag",
+      "answer": "The corpus does not contain enough evidence to determine AMD's data center segment revenue in fiscal 2024.",
+      "citations": [],
+      "stages": [
+        "routing",
+        "searching",
+        "analyzing",
+        "validating"
+      ],
+      "latency_ms": 3253
+    },
+    {
+      "id": "blocked",
+      "label": "Grounding failure",
+      "scope": "Answer withheld",
+      "question": "For Apple, in fiscal 2025, by how much did the provision for income taxes related to the State Aid Decision decrease year-over-year?",
+      "route": "quick_rag",
+      "error": "grounding_failed",
+      "latency_ms": 5491
+    }
+  ]
+}

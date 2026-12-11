@@ -1,8 +1,9 @@
 import type { UIMessage } from '@ai-sdk/react'
-import { Check, Copy, SearchX } from 'lucide-react'
+import { BadgeCheck, Check, Copy, SearchX } from 'lucide-react'
 import { memo, useRef, useState } from 'react'
 
 import { AnswerBody } from '@/components/chat/AnswerBody'
+import { RouteBadge } from '@/components/chat/RouteBadge'
 import { CitationChip } from '@/components/chat/CitationChip'
 import { messageCitations, messageId, messageRoute, messageText } from '@/components/chat/message-format'
 import { Button } from '@/components/ui/button'
@@ -24,6 +25,7 @@ export const AssistantMessage = memo(function AssistantMessage({
 }: AssistantMessageProps) {
   const text = messageText(message)
   const citations = messageCitations(message)
+  const route = messageRoute(message)
   const chipRefs = useRef(new Map<number, HTMLButtonElement | null>())
   const [copied, setCopied] = useState(false)
 
@@ -35,7 +37,7 @@ export const AssistantMessage = memo(function AssistantMessage({
     !streaming &&
     text.length > 0 &&
     citations.length === 0 &&
-    isGroundedRoute(messageRoute(message))
+    isGroundedRoute(route)
 
   async function copyAnswer() {
     await navigator.clipboard.writeText(text)
@@ -45,23 +47,25 @@ export const AssistantMessage = memo(function AssistantMessage({
 
   return (
     <div className="group/message w-full">
-      <p className="mb-1.5 font-mono text-[0.6875rem] tracking-tight text-muted-foreground">
-        COPILOT
-      </p>
+      <div className="mb-2 flex items-center gap-2">
+        <p className="font-mono text-[0.6875rem] tracking-tight text-muted-foreground">COPILOT</p>
+        {route ? <RouteBadge route={route} /> : null}
+      </div>
 
       {insufficientEvidence ? (
         <div className="mb-3 flex items-center gap-2 rounded-md border bg-muted/40 px-2.5 py-1.5 text-muted-foreground">
           <SearchX aria-hidden className="size-3.5 shrink-0" />
-          <span className="text-[0.8125rem]">No supporting passage found in the corpus</span>
+          <span className="text-[0.8125rem]">No supporting passage found in the corpus, so no claim is cited</span>
         </div>
       ) : null}
 
       <AnswerBody streaming={streaming} text={text} />
 
       {citations.length ? (
-        <div className="mt-4">
-          <p className="mb-1.5 font-mono text-[0.6875rem] tracking-tight text-muted-foreground">
-            SOURCES
+        <div className="mt-4 border-t pt-3">
+          <p className="mb-2 flex items-center gap-1.5 font-mono text-[0.6875rem] tracking-tight text-muted-foreground">
+            <BadgeCheck aria-hidden className="size-3.5 text-success" />
+            {citations.length} {citations.length === 1 ? 'SOURCE' : 'SOURCES'} · GROUNDING CHECKED
           </p>
           <div className="flex flex-wrap gap-1.5">
             {citations.map((citation) => (

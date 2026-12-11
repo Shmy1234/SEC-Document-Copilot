@@ -1,16 +1,19 @@
-import { ExternalLink, X } from 'lucide-react'
+import { BadgeCheck, ChevronDown, ChevronUp, ExternalLink, TriangleAlert, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 
 import { QuoteHighlight } from '@/components/chat/QuoteHighlight'
+import { findQuote } from '@/components/chat/quote-match'
+import { stepCitation } from '@/components/chat/citation-nav'
 import { describeError, type ErrorDescription } from '@/components/chat/chat-errors'
 import { ErrorNotice } from '@/components/common/ErrorNotice'
-import { FilingMeta } from '@/components/common/FilingMeta'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { chatApi, type CitationChunk, type CitationSource } from '@/lib/chat-api'
+import { formatFilingDate } from '@/lib/format'
+import { cn } from '@/lib/utils'
 
 export type SelectedCitation = {
   messageId: string
@@ -19,7 +22,13 @@ export type SelectedCitation = {
 
 type EvidencePanelProps = {
   selection: SelectedCitation
+  citationIndexes: readonly number[]
+  onNavigate: (citationIndex: number) => void
   onClose: () => void
+}
+
+type EvidenceBodyProps = Omit<EvidencePanelProps, 'onNavigate'> & {
+  onStep: (step: 1 | -1) => void
 }
 
 function useCitationSource({ messageId, citationIndex }: SelectedCitation) {
@@ -56,9 +65,10 @@ function useCitationSource({ messageId, citationIndex }: SelectedCitation) {
   }
 }
 
-function EvidencePanelBody({ selection, onClose }: EvidencePanelProps) {
+function EvidencePanelBody({ selection, citationIndexes, onStep, onClose }: EvidenceBodyProps) {
   const { source, error, reload } = useCitationSource(selection)
   const headingRef = useRef<HTMLHeadingElement>(null)
+  const position = citationIndexes.indexOf(selection.citationIndex)
 
   useEffect(() => {
     headingRef.current?.focus()
@@ -66,21 +76,46 @@ function EvidencePanelBody({ selection, onClose }: EvidencePanelProps) {
 
   return (
     <>
-      <div className="flex items-start justify-between gap-3 border-b px-4 py-3">
-        <div className="min-w-0">
-          <h2 className="font-medium" ref={headingRef} tabIndex={-1}>Evidence</h2>
-          {source ? (
-            <FilingMeta
-              citationLabel={`${source.company_name} · ${source.filing_type}`}
-              className="mt-0.5"
-              filingDate={source.filing_date}
-              locationLabel={source.location_label}
-            />
+      <div className="flex items-center justify-between gap-3 border-b px-4 py-2.5">
+        <div className="flex min-w-0 items-baseline gap-2">
+          <h2 className="font-medium focus:outline-none" ref={headingRef} tabIndex={-1}>Evidence</h2>
+          {citationIndexes.length > 1 && position !== -1 ? (
+            <span className="font-mono text-[0.6875rem] tabular-nums text-muted-foreground">
+              {position + 1} / {citationIndexes.length}
+            </span>
           ) : null}
         </div>
-        <Button aria-label="Close evidence" onClick={onClose} size="icon-sm" variant="ghost">
-          <X />
-        </Button>
+        <div className="flex items-center gap-0.5">
+          {citationIndexes.length > 1 ? (
+            <>
+              <Button
+                aria-keyshortcuts="["
+                aria-label="Previous citation"
+                disabled={position <= 0}
+                onClick={() => onStep(-1)}
+                size="icon-sm"
+                title="Previous citation ( [ )"
+                variant="ghost"
+              >
+                <ChevronUp />
+              </Button>
+              <Button
+                aria-keyshortcuts="]"
+                aria-label="Next citation"
+                disabled={position === -1 || position >= citationIndexes.length - 1}
+                onClick={() => onStep(1)}
+                size="icon-sm"
+                title="Next citation ( ] )"
+                variant="ghost"
+              >
+                <ChevronDown />
+              </Button>
+            </>
+          ) : null}
+          <Button aria-label="Close evidence" aria-keyshortcuts="Escape" onClick={onClose} size="icon-sm" variant="ghost">
+            <X />
+          </Button>
+        </div>
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
@@ -100,12 +135,16 @@ function EvidencePanelBody({ selection, onClose }: EvidencePanelProps) {
             <Skeleton className="h-3 w-4/5" />
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-5">
+            <FilingFacts source={source} />
             <div>
-              <p className="mb-1.5 font-mono text-[0.6875rem] tracking-tight text-muted-foreground">
-                CITED
-              </p>
-              <blockquote className="border-l-2 border-foreground/30 pl-3 leading-relaxed">
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <p className="font-mono text-[0.6875rem] tracking-tight text-muted-foreground">
+                  CITED
+                </p>
+                <QuoteMatch matched={findQuote(source.chunk_text, source.quoted_text) !== null} />
+              </div>
+              <blockquote className="border-l-2 border-brand pl-3 leading-relaxed">
                 {source.quoted_text}
               </blockquote>
             </div>
@@ -113,20 +152,9 @@ function EvidencePanelBody({ selection, onClose }: EvidencePanelProps) {
               <p className="mb-1.5 font-mono text-[0.6875rem] tracking-tight text-muted-foreground">
                 IN CONTEXT
               </p>
-              <QuoteHighlight chunkText={source.chunk_text} quotedText={source.quoted_text} />
-              {source.kind === 'table' ? (
-                <p className="mt-2 text-xs text-muted-foreground">
-                  {[source.table_title, source.table_units].filter(Boolean).join(' · ')}
-                </p>
-              ) : null}
-            </div>
-            <div>
-              <p className="mb-1.5 font-mono text-[0.6875rem] tracking-tight text-muted-foreground">
-                NEIGHBORING CHUNKS
-              </p>
               <div className="space-y-3">
                 {source.previous_chunks.map((chunk) => (
-                  <ContextChunk chunk={chunk} key={chunk.chunk_id} label="Previous chunk" />
+                  <ContextChunk chunk={chunk} key={chunk.chunk_id} label="Before" />
                 ))}
                 <ContextChunk
                   chunk={{
@@ -137,23 +165,30 @@ function EvidencePanelBody({ selection, onClose }: EvidencePanelProps) {
                     section: source.section,
                     kind: source.kind,
                   }}
-                  label="Cited chunk"
+                  highlight={source.quoted_text}
+                  note={
+                    source.kind === 'table'
+                      ? [source.table_title, source.table_units].filter(Boolean).join(' · ')
+                      : undefined
+                  }
+                  label="Cited"
+                  cited
                 />
                 {source.next_chunks.map((chunk) => (
-                  <ContextChunk chunk={chunk} key={chunk.chunk_id} label="Next chunk" />
+                  <ContextChunk chunk={chunk} key={chunk.chunk_id} label="After" />
                 ))}
               </div>
             </div>
             {source.source_url ? (
-              <a
-                className="inline-flex items-center gap-1.5 text-muted-foreground underline underline-offset-2 hover:text-foreground"
-                href={source.source_url}
-                rel="noreferrer"
-                target="_blank"
+              <Button
+                render={<a href={source.source_url} rel="noreferrer" target="_blank" />}
+                size="sm"
+                variant="outline"
               >
-                Open filing
-                <ExternalLink className="size-3" />
-              </a>
+                Open the filing on EDGAR
+                <ExternalLink aria-hidden />
+                <span className="sr-only">(opens in a new tab)</span>
+              </Button>
             ) : null}
           </div>
         )}
@@ -162,13 +197,70 @@ function EvidencePanelBody({ selection, onClose }: EvidencePanelProps) {
   )
 }
 
-function ContextChunk({ chunk, label }: { chunk: CitationChunk; label: string }) {
+function FilingFacts({ source }: { source: CitationSource }) {
+  const facts: [string, string][] = [
+    ['Company', source.company_name],
+    ['Filing', source.filing_type],
+    ['Filed', formatFilingDate(source.filing_date)],
+    ['Location', source.location_label],
+    ['Section', source.section ?? '—'],
+    ['Page', source.page_number === null ? '—' : String(source.page_number)],
+  ]
   return (
-    <div className="rounded-md border bg-background/60 p-3">
-      <p className="mb-2 font-mono text-[0.625rem] tracking-tight text-muted-foreground">{label}</p>
+    <dl className="grid grid-cols-3 gap-x-3 gap-y-2 rounded-md border bg-card/50 p-3">
+      {facts.map(([label, value]) => (
+        <div className="min-w-0" key={label}>
+          <dt className="font-mono text-[0.625rem] tracking-tight text-muted-foreground uppercase">
+            {label}
+          </dt>
+          <dd className="truncate font-mono text-xs tabular-nums" title={value}>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+function QuoteMatch({ matched }: { matched: boolean }) {
+  const Icon = matched ? BadgeCheck : TriangleAlert
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center gap-1 text-[0.6875rem]',
+        matched ? 'text-success' : 'text-warning',
+      )}
+    >
+      <Icon aria-hidden className="size-3.5" />
+      {matched ? 'Quote found verbatim in the passage' : 'Quote not located verbatim'}
+    </span>
+  )
+}
+
+function ContextChunk({
+  chunk,
+  label,
+  cited = false,
+  highlight,
+  note,
+}: {
+  chunk: CitationChunk
+  label: string
+  cited?: boolean
+  highlight?: string
+  note?: string
+}) {
+  return (
+    <div className={cn('rounded-md border p-3', cited ? 'border-brand/50 bg-brand/5' : 'bg-background/60 opacity-80')}>
+      <p className="mb-2 font-mono text-[0.625rem] tracking-tight text-muted-foreground">
+        {label} · #{chunk.chunk_index}{chunk.page_number === null ? '' : ` · p. ${chunk.page_number}`}
+      </p>
+      {note ? <p className="mb-2 font-mono text-xs text-muted-foreground">{note}</p> : null}
+      {highlight && chunk.kind === 'narrative' ? (
+        <QuoteHighlight chunkText={chunk.text} quotedText={highlight} />
+      ) : (
       <div className="max-w-none break-words text-sm leading-relaxed [&_table]:block [&_table]:w-full [&_table]:overflow-x-auto [&_table]:text-left [&_th]:border [&_th]:border-border [&_th]:bg-muted [&_th]:px-2 [&_th]:py-1 [&_td]:border [&_td]:border-border [&_td]:px-2 [&_td]:py-1">
         <ReactMarkdown remarkPlugins={[remarkGfm]}>{chunk.text}</ReactMarkdown>
       </div>
+      )}
     </div>
   )
 }
@@ -177,7 +269,7 @@ function ContextChunk({ chunk, label }: { chunk: CitationChunk; label: string })
  * Beside the conversation on wide screens, a bottom sheet on narrow ones. Both
  * render the same body, so the verification experience does not fork by viewport.
  */
-export function EvidencePanel({ selection, onClose }: EvidencePanelProps) {
+export function EvidencePanel({ selection, citationIndexes, onNavigate, onClose }: EvidencePanelProps) {
   const [isSheet, setIsSheet] = useState(() => window.matchMedia('(max-width: 1279px)').matches)
 
   useEffect(() => {
@@ -188,9 +280,22 @@ export function EvidencePanel({ selection, onClose }: EvidencePanelProps) {
   }, [])
   const key = `${selection.messageId}-${selection.citationIndex}`
 
+  const step = (direction: 1 | -1) => {
+    const next = stepCitation(citationIndexes, selection.citationIndex, direction)
+    if (next !== null && next !== selection.citationIndex) onNavigate(next)
+  }
+  const stepRef = useRef(step)
+  useEffect(() => {
+    stepRef.current = step
+  })
+
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') onClose()
+      const target = event.target as HTMLElement | null
+      if (target?.closest('input, textarea, [contenteditable="true"]')) return
+      if (event.key === ']') stepRef.current(1)
+      if (event.key === '[') stepRef.current(-1)
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
@@ -201,7 +306,13 @@ export function EvidencePanel({ selection, onClose }: EvidencePanelProps) {
       <Sheet onOpenChange={(open) => !open && onClose()} open>
         <SheetContent className="flex h-[80svh] flex-col p-0" showCloseButton={false} side="bottom">
           <SheetTitle className="sr-only">Evidence</SheetTitle>
-          <EvidencePanelBody key={key} onClose={onClose} selection={selection} />
+          <EvidencePanelBody
+            citationIndexes={citationIndexes}
+            key={key}
+            onClose={onClose}
+            onStep={step}
+            selection={selection}
+          />
         </SheetContent>
       </Sheet>
     )
@@ -209,7 +320,13 @@ export function EvidencePanel({ selection, onClose }: EvidencePanelProps) {
 
   return (
     <aside aria-label="Evidence" className="flex w-[26rem] shrink-0 flex-col border-l bg-sidebar/40">
-      <EvidencePanelBody key={key} onClose={onClose} selection={selection} />
+      <EvidencePanelBody
+            citationIndexes={citationIndexes}
+            key={key}
+            onClose={onClose}
+            onStep={step}
+            selection={selection}
+          />
     </aside>
   )
 }

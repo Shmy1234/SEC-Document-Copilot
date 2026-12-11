@@ -1,9 +1,11 @@
 import { motion, useReducedMotion } from 'motion/react'
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 
 import { Logo } from '@/components/brand/Logo'
 import { Cite, Eyebrow } from '@/components/home/evidence-parts'
 import { StartLink } from '@/components/home/StartLink'
+import { buttonVariants } from '@/components/ui/button'
 
 const QUESTION = 'how did nvidia describe data center demand in 2023 vs 2024?'
 
@@ -146,12 +148,12 @@ export function Hero() {
         <div className="flex flex-col justify-between gap-8">
           <p className="text-lg leading-relaxed text-muted-foreground lg:text-xl">
             Document Copilot answers questions about the 10-K filings of Apple, Microsoft, NVIDIA, Alphabet, and Amazon from fiscal 2021 to 2025. 
-            Built for the part of the job where you have to defend your answer from the reviewer. 
-            Quickly get the passage you need to defend your answer. 
-            Sign in to run it against the corpus. See how it works below. 
+            Every answer keeps its evidence attached, so you can check the claim before using it.
+            Explore recorded answers without an account, or sign in to research the corpus.
           </p>
           <div className="flex flex-wrap items-center gap-3">
-            <StartLink className="h-11 px-5 text-sm" size="lg">
+            <Link className={buttonVariants({ size: 'lg' })} to="/demo">Try the recorded demo</Link>
+            <StartLink className="h-11 px-5 text-sm" size="lg" variant="outline">
               Start asking
             </StartLink>
             <a
