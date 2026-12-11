@@ -6,7 +6,7 @@ const STORAGE_KEY = 'theme'
 
 function readStoredTheme(): Theme {
   const stored = localStorage.getItem(STORAGE_KEY)
-  return stored === 'light' || stored === 'system' ? stored : 'dark'
+  return stored === 'light' || stored === 'dark' ? stored : 'system'
 }
 
 function systemTheme() {
