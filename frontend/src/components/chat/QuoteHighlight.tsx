@@ -17,7 +17,10 @@ export function QuoteHighlight({ chunkText, quotedText }: QuoteHighlightProps) {
   const range = findQuote(chunkText, quotedText)
 
   useEffect(() => {
-    markRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    markRef.current?.scrollIntoView({
+      block: 'nearest',
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    })
   }, [chunkText, quotedText])
 
   if (!range) {
