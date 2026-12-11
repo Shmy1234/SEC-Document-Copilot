@@ -41,7 +41,7 @@ export function RunStatus({ stages, route }: RunStatusProps) {
     >
       <div className="mb-2 flex items-center gap-2">
         <span aria-hidden className="relative flex size-2">
-          <span className="absolute inline-flex size-full animate-ping rounded-full bg-brand/60" />
+          <span className="absolute inline-flex size-full rounded-full bg-brand/60 motion-safe:animate-ping" />
           <span className="relative inline-flex size-2 rounded-full bg-brand" />
         </span>
         <span className="font-mono text-[0.6875rem] tracking-tight text-muted-foreground">
@@ -69,7 +69,7 @@ export function RunStatus({ stages, route }: RunStatusProps) {
                 <Check aria-hidden className="size-3.5 text-success" />
               ) : (
                 <span aria-hidden className="flex size-3.5 items-center justify-center">
-                  <span className="size-1.5 animate-pulse rounded-full bg-brand" />
+                  <span className="size-1.5 rounded-full bg-brand motion-safe:animate-pulse" />
                 </span>
               )}
               {labels[item]}

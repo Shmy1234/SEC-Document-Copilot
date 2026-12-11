@@ -24,15 +24,15 @@ export function QuoteHighlight({ chunkText, quotedText }: QuoteHighlightProps) {
   }, [chunkText, quotedText])
 
   if (!range) {
-    return <p className="whitespace-pre-wrap leading-relaxed">{chunkText}</p>
+    return <p className="font-document text-base leading-[1.65] whitespace-pre-wrap">{chunkText}</p>
   }
 
   const [start, end] = range
   return (
-    <p className="whitespace-pre-wrap leading-relaxed">
+    <p className="font-document text-base leading-[1.65] whitespace-pre-wrap">
       <span className="text-muted-foreground">{chunkText.slice(0, start)}</span>
       <mark
-        className="rounded-sm bg-highlight px-0.5 text-foreground ring-1 ring-brand/50"
+        className="box-decoration-clone rounded-sm bg-highlight px-0.5 text-paper-foreground"
         ref={markRef}
       >
         {chunkText.slice(start, end)}

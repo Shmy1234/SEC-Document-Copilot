@@ -76,7 +76,7 @@ function EvidencePanelBody({ selection, citationIndexes, headingRef, onStep, onC
 
   return (
     <>
-      <div className="flex items-center justify-between gap-3 border-b px-4 py-2.5">
+      <div className="flex min-h-14 items-center justify-between gap-3 border-b px-4 py-2.5">
         <div className="flex min-w-0 items-baseline gap-2">
           <h2 className="font-medium focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring" ref={headingRef} tabIndex={-1}>Evidence</h2>
           {citationIndexes.length > 1 && position !== -1 ? (
@@ -144,7 +144,7 @@ function EvidencePanelBody({ selection, citationIndexes, headingRef, onStep, onC
                 </p>
                 <QuoteMatch matched={findQuote(source.chunk_text, source.quoted_text) !== null} />
               </div>
-              <blockquote className="border-l-2 border-brand pl-3 leading-relaxed">
+              <blockquote className="border-l-2 border-brand pl-3 font-document text-base leading-relaxed">
                 {source.quoted_text}
               </blockquote>
             </div>
@@ -203,14 +203,14 @@ function FilingFacts({ source }: { source: CitationSource }) {
     ['Filing', source.filing_type],
     ['Filed', formatFilingDate(source.filing_date)],
     ['Location', source.location_label],
-    ['Section', source.section ?? '—'],
-    ['Page', source.page_number === null ? '—' : String(source.page_number)],
+    ['Section', source.section ?? 'Not listed'],
+    ['Page', source.page_number === null ? 'Not listed' : String(source.page_number)],
   ]
   return (
-    <dl className="grid grid-cols-2 gap-x-3 gap-y-2 rounded-md border bg-card/50 p-3">
+    <dl className="grid grid-cols-2 gap-x-3 gap-y-2 border-b pb-4">
       {facts.map(([label, value]) => (
         <div className="min-w-0" key={label}>
-          <dt className="font-mono text-[0.625rem] tracking-tight text-muted-foreground uppercase">
+          <dt className="font-mono text-xs tracking-tight text-muted-foreground uppercase">
             {label}
           </dt>
           <dd className="font-mono text-xs tabular-nums">{value}</dd>
@@ -249,8 +249,8 @@ function ContextChunk({
   note?: string
 }) {
   return (
-    <div className={cn('rounded-md border p-3', cited ? 'border-brand/50 bg-brand/5' : 'bg-background/60 opacity-80')}>
-      <p className="mb-2 font-mono text-[0.625rem] tracking-tight text-muted-foreground">
+    <div className={cn('rounded-md border p-3', cited ? 'border-brand/50 bg-card' : 'bg-background/60')}>
+      <p className="mb-2 font-mono text-xs tracking-tight text-muted-foreground">
         {label} · #{chunk.chunk_index}{chunk.page_number === null ? '' : ` · p. ${chunk.page_number}`}
       </p>
       {note ? <p className="mb-2 font-mono text-xs text-muted-foreground">{note}</p> : null}
@@ -288,7 +288,7 @@ export function EvidencePanel({ selection, citationIndexes, onNavigate, onClose 
   if (isSheet) {
     return (
       <Sheet onOpenChange={(open) => !open && onClose()} open>
-        <SheetContent className="flex h-[80svh] flex-col p-0" finalFocus={false} initialFocus={headingRef} onKeyDown={(event) => handleCitationKeys(event, step)} showCloseButton={false} side="bottom">
+        <SheetContent className="flex h-dvh flex-col bg-paper p-0 text-paper-foreground md:h-[85svh]" finalFocus={false} initialFocus={headingRef} onKeyDown={(event) => handleCitationKeys(event, step)} showCloseButton={false} side="bottom">
           <SheetTitle className="sr-only">Evidence</SheetTitle>
           <EvidencePanelBody
             citationIndexes={citationIndexes}
@@ -304,7 +304,7 @@ export function EvidencePanel({ selection, citationIndexes, onNavigate, onClose 
   }
 
   return (
-    <aside aria-label="Evidence" className="flex w-[26rem] shrink-0 flex-col border-l bg-sidebar/40" onKeyDown={(event) => handleCitationKeys(event, step, onClose)}>
+    <aside aria-label="Evidence" className="flex w-[23rem] shrink-0 flex-col border-l bg-paper text-paper-foreground 2xl:w-[25rem]" onKeyDown={(event) => handleCitationKeys(event, step, onClose)}>
       <EvidencePanelBody
         citationIndexes={citationIndexes}
         headingRef={headingRef}
