@@ -451,3 +451,25 @@ def test_validator_rejects_a_quote_with_different_punctuation():
 
     with pytest.raises(GroundingError, match="quote does not appear"):
         GroundingValidator().validate(answer, [passage()])
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "INSUFFICIENT EVIDENCE in the retrieved filing passages.",
+        "I cannot determine from the available filings whether it increased.",
+    ],
+)
+def test_explicit_refusal_keeps_text_even_when_a_passage_was_retrieved(text):
+    result = GroundingValidator().validate(AgentAnswer(answer=text), [passage()])
+
+    assert result.answer == text
+    assert result.citations == []
+    assert result.cited_passages == []
+
+
+def test_an_uncited_hedged_answer_still_fails_grounding():
+    answer = AgentAnswer(answer="Services revenue may have increased.")
+
+    with pytest.raises(GroundingError, match="at least one citation"):
+        GroundingValidator().validate(answer, [passage()])
