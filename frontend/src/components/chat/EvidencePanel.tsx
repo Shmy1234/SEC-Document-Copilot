@@ -118,7 +118,10 @@ function EvidencePanelBody({ selection, citationIndexes, headingRef, onStep, onC
         </div>
       </div>
 
-      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-4 [overflow-wrap:anywhere]">
+      <div
+        className="min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+        tabIndex={0}
+      >
         {error ? (
           <ErrorNotice
             description={error.description}

@@ -14,14 +14,14 @@ export function RouteBadge({ route, className }: RouteBadgeProps) {
     <span
       aria-label={`Answer path: ${label}. ${description}`}
       className={cn(
-        'inline-flex h-5 items-center gap-1 rounded-sm border px-1.5 font-mono text-[0.6875rem] leading-none',
-        grounded ? 'border-brand/40 bg-brand/10 text-brand' : 'text-muted-foreground',
+        'inline-flex h-6 items-center gap-1 rounded-sm border px-1.5 font-mono text-xs leading-none',
+        grounded ? 'border-brand/40 bg-brand-subtle text-foreground' : 'text-muted-foreground',
         className,
       )}
       role="img"
       title={description}
     >
-      <Icon aria-hidden className="size-3" />
+      <Icon aria-hidden className={cn('size-3', grounded && 'text-brand')} />
       {label}
     </span>
   )

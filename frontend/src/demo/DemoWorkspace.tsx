@@ -40,9 +40,10 @@ export function DemoWorkspace() {
   }, [phase])
 
   function closeEvidence() {
-    setSelected(null)
-    lastChip.current?.focus()
+    const chip = lastChip.current
     lastChip.current = null
+    setSelected(null)
+    requestAnimationFrame(() => chip?.focus())
   }
 
   function stepEvidence(direction: 1 | -1) {
