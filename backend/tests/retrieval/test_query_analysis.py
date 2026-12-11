@@ -45,3 +45,25 @@ def test_relaxation_drops_year_then_type_then_company() -> None:
         ((), (), ()),
     ]
     assert is_empty(steps[-1])
+
+
+@pytest.mark.parametrize(
+    ("question", "tickers", "years", "filing_types"),
+    [
+        ("   ", (), (), ()),
+        ("apples and amazonian results in 12024", (), (), ()),
+        (
+            "AWS, Amazon and AMZN in FY2024 and FY'24 (10-k or 10-Q)",
+            ("AMZN",),
+            (2024,),
+            ("10-K", "10-Q"),
+        ),
+        ("NVIDIA FY2025 through fiscal year 2021", ("NVDA",), (2021, 2022, 2023, 2024, 2025), ()),
+    ],
+)
+def test_extracts_filters_at_token_boundaries_and_deduplicates(
+    question, tickers, years, filing_types
+) -> None:
+    assert extract_filters(question) == RetrievalFilters(
+        tickers=tickers, fiscal_years=years, filing_types=filing_types
+    )
