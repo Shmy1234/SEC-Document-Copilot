@@ -53,8 +53,8 @@ describe.skipIf(!installed)('workspace in Chrome', () => {
   let api
   let origin
   let axe
-  let pendingSource
-  let releaseSource
+  let pendingResponse
+  let releaseResponse
 
   beforeAll(async () => {
     if (axePath) axe = await readFile(axePath, 'utf8')
@@ -67,7 +67,7 @@ describe.skipIf(!installed)('workspace in Chrome', () => {
         return
       }
 
-      if (pendingSource && request.url.endsWith('/source')) await pendingSource
+      if (pendingResponse && request.url.endsWith(pendingResponse.path)) await pendingResponse.wait
       const data = responseFor(request.url)
       response.writeHead(data === null ? 503 : 200).end(JSON.stringify(data ?? { detail: 'Unavailable' }))
     })
@@ -95,9 +95,17 @@ describe.skipIf(!installed)('workspace in Chrome', () => {
   }, timeout)
 
   afterAll(async () => {
-    releaseSource?.()
+    releaseResponse?.()
     await Promise.all([browser?.close(), vite?.close(), api && new Promise((resolve) => api.close(resolve))])
   }, timeout)
+
+  function blockResponse(path) {
+    pendingResponse = { path, wait: new Promise((resolve) => { releaseResponse = resolve }) }
+    return () => {
+      pendingResponse = null
+      releaseResponse()
+    }
+  }
 
   function navigate(path) {
     return browser.send('Page.navigate', { url: new URL(path, origin).href })
@@ -197,14 +205,13 @@ describe.skipIf(!installed)('workspace in Chrome', () => {
     await navigate('/app/chats/populated')
     const chip = 'button[aria-pressed=false]'
     await waitFor(chip)
-    pendingSource = new Promise((resolve) => { releaseSource = resolve })
+    const release = blockResponse('/source')
     await click(chip)
     const panel = width === 375 ? '[role="dialog"]' : 'aside[aria-label="Evidence"]'
     try {
       await waitFor(panel + ' [role=status][aria-label="Loading passage"]')
     } finally {
-      pendingSource = null
-      releaseSource()
+      release()
     }
     await waitFor(panel + ' blockquote')
     await browser.ready('document.activeElement.matches(' + JSON.stringify(panel + ' h2[tabindex="-1"]') + ')')
@@ -236,6 +243,18 @@ describe.skipIf(!installed)('workspace in Chrome', () => {
     await navigate('/')
     await waitFor('button[aria-label="Use dark theme"]')
     expect(await browser.evaluate('localStorage.getItem("theme")')).toBe('light')
+  }, timeout)
+
+  it('announces that the chat list is loading before prompting the reader to select a chat', async () => {
+    const release = blockResponse('/chat/threads')
+    try {
+      await navigate('/app')
+      await browser.ready('document.querySelector("main [role=status]")?.textContent.includes("Loading chats")')
+      expect(await browser.evaluate('document.querySelector("main").textContent')).not.toContain('No chats yet')
+    } finally {
+      release()
+    }
+    await browser.ready('document.querySelector("main").textContent.includes("Select a chat")')
   }, timeout)
 
   it('exposes chat empty and failed history states to assistive technology', async () => {

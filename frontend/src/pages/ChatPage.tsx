@@ -134,7 +134,9 @@ export function ChatPage() {
             onThreadChanged={refreshThreads}
             threadId={threadId}
           />
-        ) : (
+        ) : loading ? (
+          <p className="mx-auto px-4 py-6 text-muted-foreground" role="status">Loading chats...</p>
+        ) : !error ? (
           <div className="flex min-h-0 flex-1 items-center justify-center">
             <EmptyState
               description="Pick a conversation from the sidebar, or start a new one to ask about the filing corpus."
@@ -146,7 +148,7 @@ export function ChatPage() {
               </Button>
             </EmptyState>
           </div>
-        )}
+        ) : null}
       </SidebarInset>
     </SidebarProvider>
   )
