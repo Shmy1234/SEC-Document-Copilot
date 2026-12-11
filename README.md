@@ -29,8 +29,8 @@ The image shows the live workspace. The credential-free demo is a separate repla
 ## What the live app does
 
 - Searches the Apple, Microsoft, NVIDIA, Alphabet, and Amazon filing corpus with vector and full-text retrieval, then reranks passages.
-- Routes focused questions to a quick search and broader research to a bounded LangGraph tool loop, with optional approval of research plans.
-- Streams answers with citation chips. Selecting a citation opens its quote in context, nearby passages, filing metadata, and an EDGAR link.
+- Routes focused questions to a quick search and broader research to a bounded LangGraph tool loop, with optional approval of research plans. Each answer carries a badge naming the path it took (Instant, Direct, Quick search, Deep research), and a live progress card shows the stage and elapsed time while it runs.
+- Streams answers with citation chips. Selecting a citation opens its quote highlighted in context, nearby passages, filing metadata, a check that the quote appears verbatim in the passage, and an EDGAR link; `[` and `]` step between an answer's citations.
 - Checks cited quotes against retrieved evidence and checks numerical claims. Grounding failures withhold the answer through a typed error.
 - Uses Supabase email auth, user-owned chat history, row-level security, and backend authorization checks.
 

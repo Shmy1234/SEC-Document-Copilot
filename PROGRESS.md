@@ -17,6 +17,12 @@ Finish and polish on the current `agent/v1-finish` branch; use COMMIT_PLAN.txt i
 - Script syntax, deterministic seed checks, README/report equality, local documentation links, and `git diff --check` passed.
 - Server-render checks passed for initial, playback, both supported answers, missing evidence, and grounding failure. HTTP requests to demo routes/modules returned 200.
 
+## UI revamp (this session, verified in the browser pane against a local mock API)
+- Teal brand accent with semantic success/warning/info tokens; measured contrast: text tokens at least 4.5:1 in dark and light after darkening the light warning color.
+- Router-path badge on answers, streaming progress card with elapsed time, citation chips with numbered badges, evidence panel with citation stepping (`[`/`]`), verbatim quote check, facts grid, EDGAR button, richer empty state.
+- Checked at 375 px and 1024 px in light and dark; no horizontal overflow on landing or chat. The replay demo was checked in dark and light.
+- Not verified: axe/Playwright audit (not a dependency), the 1280 px side-panel layout visually (pane is 1024 px), live streaming against the real backend.
+
 ## Unverified / known limitations
 - Baseline `./verify --fast` could not execute in PowerShell. `bash ./verify --fast` failed because uv/Python were absent from PATH and pnpm install needed a TTY. Frontend lint/tests passed in that baseline.
 - Existing virtual-environment Python later ran the component checks above. Dependency sync and the complete fast/full wrapper remain unverified; no tools were installed.
@@ -27,9 +33,9 @@ Finish and polish on the current `agent/v1-finish` branch; use COMMIT_PLAN.txt i
 - docs/spec.md is absent; existing architecture/client brief and context documents supplied the workflow.
 
 ## Next
-1. Review the demo in a browser at desktop and 375 px, in light/dark modes and with keyboard/reduced motion; run axe.
+1. Run axe on the chat and demo routes; check the 1280 px side panel and keyboard paths.
 2. Run `bash ./verify --full` with uv and Python on PATH, then verify live services with configured credentials and corpus.
-3. Apply the logical commits from COMMIT_PLAN.txt after review; no commits, pushes, or .factory writes were performed.
+3. Review and push `agent/v1-finish` with the push script.
 
 ## Existing changes preserved
 - `verify` already had a 100755 -> 100644 mode change at session start; its contents were not changed. The first COMMIT_PLAN.txt line records this for owner review.
