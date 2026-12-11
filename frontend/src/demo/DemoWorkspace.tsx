@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowUpRight, Moon, Sun } from 'lucide-react'
 
 import { useTheme } from '@/app/theme-context'
+import { stepCitation } from '@/components/chat/citation-nav'
 import { Logo } from '@/components/brand/Logo'
 import { Button } from '@/components/ui/button'
 import { DemoAnswer } from './DemoAnswer'
@@ -34,6 +35,15 @@ export function DemoWorkspace() {
   function closeEvidence() {
     setSelected(null)
     lastChip.current?.focus()
+    lastChip.current = null
+  }
+
+  function stepEvidence(direction: 1 | -1) {
+    if (!selected) return
+    const citations: RecordedCitation[] = 'citations' in scenario ? scenario.citations ?? [] : []
+    const next = stepCitation(citations.map((item) => item.citation_index), selected.citation_index, direction)
+    const citation = citations.find((item) => item.citation_index === next)
+    if (citation) setSelected(citation)
   }
 
   return (
@@ -48,7 +58,7 @@ export function DemoWorkspace() {
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-7xl px-5 py-8 sm:px-8 sm:py-12" id="demo-main">
+      <main className="mx-auto max-w-7xl px-5 py-8 sm:px-8 sm:py-12" id="demo-main" tabIndex={-1}>
         <p className="font-mono text-xs tracking-widest text-brand">SEC FILINGS / EVIDENCE FIRST</p>
         <h1 className="mt-3 max-w-2xl text-3xl leading-tight font-semibold tracking-tight sm:text-4xl">An answer you can trace<br className="hidden sm:block" /> back to the filing.</h1>
         <p className="mt-4 max-w-2xl text-sm leading-6 text-muted-foreground">Explore saved evaluation answers and their source excerpts. No sign-in or API keys. This replay uses recorded outputs; it does not run live research.</p>
@@ -68,7 +78,12 @@ export function DemoWorkspace() {
           </nav>
           <div className={`grid min-w-0 items-start gap-5 ${selected ? 'xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]' : ''}`}>
             <DemoAnswer onReplay={() => { setSelected(null); setPhase('playing') }} onSelect={(citation, chip) => { lastChip.current = chip; setSelected(citation) }} phase={phase} scenario={scenario} selected={selected?.citation_index ?? null} />
-            {selected ? <DemoEvidence citation={selected} onClose={closeEvidence} /> : null}
+            {selected ? <DemoEvidence
+              citation={selected}
+              citations={'citations' in scenario ? scenario.citations ?? [] : []}
+              onClose={closeEvidence}
+              onStep={stepEvidence}
+            /> : null}
           </div>
         </div>
         <footer className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t pt-5 text-xs text-muted-foreground">
