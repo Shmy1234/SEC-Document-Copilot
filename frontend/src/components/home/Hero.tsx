@@ -6,6 +6,7 @@ import { ThemeToggle } from '@/components/common/ThemeToggle'
 import { Cite, Eyebrow } from '@/components/home/evidence-parts'
 import { StartLink } from '@/components/home/StartLink'
 import { buttonVariants } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 
 const QUESTION = 'how did nvidia describe data center demand in 2023 vs 2024?'
 
@@ -154,7 +155,7 @@ export function Hero() {
             Explore recorded answers without an account, or sign in to research the corpus.
           </p>
           <div className="flex flex-wrap items-center gap-3">
-            <a className={buttonVariants({ size: 'lg' })} href="/demo">Try the recorded demo</a>
+            <a className={cn(buttonVariants({ size: 'lg' }), 'h-11 px-5 text-sm')} href="/demo">Try the recorded demo</a>
             <StartLink className="h-11 px-5 text-sm" size="lg" variant="outline">
               Start asking
             </StartLink>
