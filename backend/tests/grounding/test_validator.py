@@ -427,3 +427,49 @@ def evidence_candidate(source: SourcePassage) -> EvidenceCandidate:
         citation_label=chunk.citation_label,
         location_label=chunk.location_label,
     )
+
+
+def test_validator_keeps_two_exact_quotes_from_one_chunk_with_sequential_indexes():
+    source = passage()
+    first = citation().model_copy(update={"citation_index": 6, "quoted_text": "Services revenue"})
+    second = citation().model_copy(update={"citation_index": 2, "quoted_text": "increased 14%"})
+    answer = GroundedAnswer(answer="Services revenue increased 14%.", citations=[first, second])
+
+    validated = GroundingValidator().validate(answer, [source])
+
+    assert [item.quoted_text for item in validated.citations] == [
+        "Services revenue",
+        "increased 14%",
+    ]
+    assert [item.citation_index for item in validated.citations] == [0, 1]
+    assert validated.cited_passages == [source]
+
+
+def test_validator_rejects_a_quote_with_different_punctuation():
+    changed = citation().model_copy(update={"quoted_text": "Services revenue increased 14%!"})
+    answer = GroundedAnswer(answer="Services revenue increased.", citations=[changed])
+
+    with pytest.raises(GroundingError, match="quote does not appear"):
+        GroundingValidator().validate(answer, [passage()])
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "INSUFFICIENT EVIDENCE in the retrieved filing passages.",
+        "I cannot determine from the available filings whether it increased.",
+    ],
+)
+def test_explicit_refusal_keeps_text_even_when_a_passage_was_retrieved(text):
+    result = GroundingValidator().validate(AgentAnswer(answer=text), [passage()])
+
+    assert result.answer == text
+    assert result.citations == []
+    assert result.cited_passages == []
+
+
+def test_an_uncited_hedged_answer_still_fails_grounding():
+    answer = AgentAnswer(answer="Services revenue may have increased.")
+
+    with pytest.raises(GroundingError, match="at least one citation"):
+        GroundingValidator().validate(answer, [passage()])

@@ -1,11 +1,11 @@
 import { BadgeCheck, ChevronDown, ChevronUp, ExternalLink, TriangleAlert, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 
 import { QuoteHighlight } from '@/components/chat/QuoteHighlight'
 import { findQuote } from '@/components/chat/quote-match'
-import { stepCitation } from '@/components/chat/citation-nav'
+import { handleCitationKeys, stepCitation } from '@/components/chat/citation-nav'
 import { describeError, type ErrorDescription } from '@/components/chat/chat-errors'
 import { ErrorNotice } from '@/components/common/ErrorNotice'
 import { Button } from '@/components/ui/button'
@@ -29,6 +29,7 @@ type EvidencePanelProps = {
 
 type EvidenceBodyProps = Omit<EvidencePanelProps, 'onNavigate'> & {
   onStep: (step: 1 | -1) => void
+  headingRef: RefObject<HTMLHeadingElement | null>
 }
 
 function useCitationSource({ messageId, citationIndex }: SelectedCitation) {
@@ -65,20 +66,19 @@ function useCitationSource({ messageId, citationIndex }: SelectedCitation) {
   }
 }
 
-function EvidencePanelBody({ selection, citationIndexes, onStep, onClose }: EvidenceBodyProps) {
+function EvidencePanelBody({ selection, citationIndexes, headingRef, onStep, onClose }: EvidenceBodyProps) {
   const { source, error, reload } = useCitationSource(selection)
-  const headingRef = useRef<HTMLHeadingElement>(null)
   const position = citationIndexes.indexOf(selection.citationIndex)
 
   useEffect(() => {
     headingRef.current?.focus()
-  }, [])
+  }, [headingRef])
 
   return (
     <>
       <div className="flex items-center justify-between gap-3 border-b px-4 py-2.5">
         <div className="flex min-w-0 items-baseline gap-2">
-          <h2 className="font-medium focus:outline-none" ref={headingRef} tabIndex={-1}>Evidence</h2>
+          <h2 className="font-medium focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring" ref={headingRef} tabIndex={-1}>Evidence</h2>
           {citationIndexes.length > 1 && position !== -1 ? (
             <span className="font-mono text-[0.6875rem] tabular-nums text-muted-foreground">
               {position + 1} / {citationIndexes.length}
@@ -118,7 +118,7 @@ function EvidencePanelBody({ selection, citationIndexes, onStep, onClose }: Evid
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-4 [overflow-wrap:anywhere]">
         {error ? (
           <ErrorNotice
             description={error.description}
@@ -207,13 +207,13 @@ function FilingFacts({ source }: { source: CitationSource }) {
     ['Page', source.page_number === null ? '—' : String(source.page_number)],
   ]
   return (
-    <dl className="grid grid-cols-3 gap-x-3 gap-y-2 rounded-md border bg-card/50 p-3">
+    <dl className="grid grid-cols-2 gap-x-3 gap-y-2 rounded-md border bg-card/50 p-3">
       {facts.map(([label, value]) => (
         <div className="min-w-0" key={label}>
           <dt className="font-mono text-[0.625rem] tracking-tight text-muted-foreground uppercase">
             {label}
           </dt>
-          <dd className="truncate font-mono text-xs tabular-nums" title={value}>{value}</dd>
+          <dd className="font-mono text-xs tabular-nums">{value}</dd>
         </div>
       ))}
     </dl>
@@ -270,6 +270,7 @@ function ContextChunk({
  * render the same body, so the verification experience does not fork by viewport.
  */
 export function EvidencePanel({ selection, citationIndexes, onNavigate, onClose }: EvidencePanelProps) {
+  const headingRef = useRef<HTMLHeadingElement>(null)
   const [isSheet, setIsSheet] = useState(() => window.matchMedia('(max-width: 1279px)').matches)
 
   useEffect(() => {
@@ -284,30 +285,14 @@ export function EvidencePanel({ selection, citationIndexes, onNavigate, onClose 
     const next = stepCitation(citationIndexes, selection.citationIndex, direction)
     if (next !== null && next !== selection.citationIndex) onNavigate(next)
   }
-  const stepRef = useRef(step)
-  useEffect(() => {
-    stepRef.current = step
-  })
-
-  useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') onClose()
-      const target = event.target as HTMLElement | null
-      if (target?.closest('input, textarea, [contenteditable="true"]')) return
-      if (event.key === ']') stepRef.current(1)
-      if (event.key === '[') stepRef.current(-1)
-    }
-    document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
-  }, [onClose])
-
   if (isSheet) {
     return (
       <Sheet onOpenChange={(open) => !open && onClose()} open>
-        <SheetContent className="flex h-[80svh] flex-col p-0" showCloseButton={false} side="bottom">
+        <SheetContent className="flex h-[80svh] flex-col p-0" finalFocus={false} initialFocus={headingRef} onKeyDown={(event) => handleCitationKeys(event, step)} showCloseButton={false} side="bottom">
           <SheetTitle className="sr-only">Evidence</SheetTitle>
           <EvidencePanelBody
             citationIndexes={citationIndexes}
+            headingRef={headingRef}
             key={key}
             onClose={onClose}
             onStep={step}
@@ -319,14 +304,15 @@ export function EvidencePanel({ selection, citationIndexes, onNavigate, onClose 
   }
 
   return (
-    <aside aria-label="Evidence" className="flex w-[26rem] shrink-0 flex-col border-l bg-sidebar/40">
+    <aside aria-label="Evidence" className="flex w-[26rem] shrink-0 flex-col border-l bg-sidebar/40" onKeyDown={(event) => handleCitationKeys(event, step, onClose)}>
       <EvidencePanelBody
-            citationIndexes={citationIndexes}
-            key={key}
-            onClose={onClose}
-            onStep={step}
-            selection={selection}
-          />
+        citationIndexes={citationIndexes}
+        headingRef={headingRef}
+        key={key}
+        onClose={onClose}
+        onStep={step}
+        selection={selection}
+      />
     </aside>
   )
 }

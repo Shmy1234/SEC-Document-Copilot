@@ -29,14 +29,16 @@ export function DemoAnswer({ scenario, phase, selected, onReplay, onSelect }: Pr
         <p className="mb-3 font-mono text-xs text-muted-foreground">YOUR QUESTION</p>
         <h2 className="text-lg leading-relaxed font-medium sm:text-xl">{scenario.question}</h2>
       </div>
-      <div aria-busy={phase === 'playing'} aria-live="polite" className="p-5 sm:p-7">
+      <div className="p-5 sm:p-7">
+        <div className="sr-only" role="status">
+          {phase === 'playing' ? 'Replaying recorded answer' : phase === 'done' && !scenario.error ? 'Recorded answer ready' : ''}
+        </div>
         {phase === 'ready' ? (
           <div className="space-y-5 py-5">
             <p className="max-w-md text-sm leading-relaxed text-muted-foreground">Replay a saved research turn, then select its citation to inspect the evidence.</p>
-            <Button onClick={onReplay}><Play aria-hidden />Replay answer</Button>
           </div>
         ) : phase === 'playing' ? (
-          <div aria-live="polite" className="space-y-4 py-5" role="status">
+          <div aria-hidden className="space-y-4 py-5">
             <p className="text-sm text-brand">Replaying recorded answer...</p>
             <div className="h-3 w-5/6 rounded bg-muted motion-safe:animate-pulse" />
             <div className="h-3 w-2/3 rounded bg-muted motion-safe:animate-pulse" />
@@ -60,9 +62,17 @@ export function DemoAnswer({ scenario, phase, selected, onReplay, onSelect }: Pr
                 ))}
               </div>
             ) : !scenario.error ? <p className="rounded-md border bg-muted/40 p-3 text-sm text-muted-foreground">No supporting evidence in the corpus. The recorded answer declines to guess.</p> : null}
-            <Button onClick={onReplay} size="sm" variant="ghost"><RotateCcw aria-hidden />Replay again</Button>
           </div>
         )}
+        <Button
+          aria-disabled={phase === 'playing'}
+          className="mt-4"
+          onClick={() => { if (phase !== 'playing') onReplay() }}
+          variant={phase === 'done' ? 'outline' : 'default'}
+        >
+          {phase === 'done' ? <RotateCcw aria-hidden /> : <Play aria-hidden />}
+          {phase === 'done' ? 'Replay again' : 'Replay answer'}
+        </Button>
       </div>
     </section>
   )

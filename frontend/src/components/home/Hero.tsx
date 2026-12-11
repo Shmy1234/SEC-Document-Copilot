@@ -1,8 +1,8 @@
 import { motion, useReducedMotion } from 'motion/react'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
 
 import { Logo } from '@/components/brand/Logo'
+import { ThemeToggle } from '@/components/common/ThemeToggle'
 import { Cite, Eyebrow } from '@/components/home/evidence-parts'
 import { StartLink } from '@/components/home/StartLink'
 import { buttonVariants } from '@/components/ui/button'
@@ -60,7 +60,7 @@ const TOKENS: Token[] = CLAUSES.flatMap((clause, clauseIndex) => {
   ]
 })
 
-function AnswerText({ onSelect }: { onSelect: (n: number) => void }) {
+function AnswerText({ activeSource, onSelect }: { activeSource: number; onSelect: (n: number) => void }) {
   const reducedMotion = useReducedMotion()
 
   return (
@@ -79,6 +79,7 @@ function AnswerText({ onSelect }: { onSelect: (n: number) => void }) {
           <span key={token.order}>
             <motion.button
               animate={{ opacity: 1, scale: 1 }}
+              aria-pressed={activeSource === token.n}
               className="cursor-pointer rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
               initial={reducedMotion ? false : { opacity: 0, scale: 0.6 }}
               onClick={() => onSelect(token.n)}
@@ -129,9 +130,10 @@ export function Hero() {
       {/* Deliberately not a nav bar: a mark, a way in, and nothing else. */}
       <div className="flex items-center justify-between">
         <Logo />
-        <StartLink size="sm" variant="ghost">
-          Sign in
-        </StartLink>
+        <div className="flex items-center gap-1">
+          <ThemeToggle />
+          <StartLink size="sm" variant="ghost">Sign in</StartLink>
+        </div>
       </div>
 
       {/* Title Case in a monospace face is far wider than lowercase, so the
@@ -152,7 +154,7 @@ export function Hero() {
             Explore recorded answers without an account, or sign in to research the corpus.
           </p>
           <div className="flex flex-wrap items-center gap-3">
-            <Link className={buttonVariants({ size: 'lg' })} to="/demo">Try the recorded demo</Link>
+            <a className={buttonVariants({ size: 'lg' })} href="/demo">Try the recorded demo</a>
             <StartLink className="h-11 px-5 text-sm" size="lg" variant="outline">
               Start asking
             </StartLink>
@@ -173,14 +175,14 @@ export function Hero() {
         >
           <div className="flex items-baseline justify-between border-b border-border pb-3">
             <Eyebrow>Example</Eyebrow>
-            <Eyebrow>Hover a citation</Eyebrow>
+            <Eyebrow>Select a citation</Eyebrow>
           </div>
           <p className="mt-4 font-display text-[0.8125rem] leading-relaxed text-muted-foreground">
             <span className="text-foreground">{'> '}</span>
             {QUESTION}
           </p>
           <div className="mt-4">
-            <AnswerText onSelect={setActiveSource} />
+            <AnswerText activeSource={activeSource} onSelect={setActiveSource} />
           </div>
           <SourceExcerpt n={activeSource} />
           <p className="mt-4 font-display text-[10px] tracking-wide text-muted-foreground">

@@ -96,6 +96,7 @@ export function ChatPage() {
 
   return (
     <SidebarProvider className="h-dvh min-h-0 overflow-hidden">
+      <a className="sr-only fixed top-2 left-2 z-50 rounded bg-primary px-4 py-2 text-primary-foreground focus:not-sr-only" href="#chat-main">Skip to chat</a>
       <AppSidebar
         creating={creating}
         loading={loading}
@@ -104,12 +105,12 @@ export function ChatPage() {
         runningThreadIds={running}
         threads={threads}
       />
-      <SidebarInset className="min-h-0 overflow-hidden">
+      <SidebarInset className="min-h-0 min-w-0 overflow-hidden" id="chat-main" tabIndex={-1}>
         <header className="flex h-12 shrink-0 items-center gap-2 border-b px-3">
           <SidebarTrigger />
-          <span className="min-w-0 truncate font-medium">
+          <h1 className="min-w-0 truncate font-medium">
             {activeThread?.title || (threadId ? 'New chat' : 'Document Copilot')}
-          </span>
+          </h1>
         </header>
 
         {error ? (
@@ -133,7 +134,9 @@ export function ChatPage() {
             onThreadChanged={refreshThreads}
             threadId={threadId}
           />
-        ) : (
+        ) : loading ? (
+          <p className="mx-auto px-4 py-6 text-muted-foreground" role="status">Loading chats...</p>
+        ) : !error ? (
           <div className="flex min-h-0 flex-1 items-center justify-center">
             <EmptyState
               description="Pick a conversation from the sidebar, or start a new one to ask about the filing corpus."
@@ -145,7 +148,7 @@ export function ChatPage() {
               </Button>
             </EmptyState>
           </div>
-        )}
+        ) : null}
       </SidebarInset>
     </SidebarProvider>
   )

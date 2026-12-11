@@ -1,42 +1,30 @@
 # PROGRESS
 
-## Current goal
-Finish and polish on the current `agent/v1-finish` branch; use COMMIT_PLAN.txt instead of commits.
+## v2 polish
 
-## Done (measured this session)
-- Added `/demo`: credential-free replay of four saved evaluation turns with selectable source excerpts, supported answers, refusal, and grounding failure.
-- `node scripts/demo.mjs` deterministically seeds recordings and opens Vite; it selects the next free port. Launch measured at http://127.0.0.1:5176/demo.
-- Added shareable scenario URLs, initial/playback/result states, focus return from evidence, responsive layout rules, and theme switching.
-- Made dark mode the default, preserved explicit system/light choices, and respected reduced motion when scrolling to quotes.
-- Linked the landing page to the replay; rewrote README for reviewers and preserved live setup/deployment in docs/guides/live-setup.md.
-- `node scripts/results.mjs` reproduces README's historical results from checked-in JSON. No new live performance/accuracy claims.
-- Frontend: `pnpm lint`, `pnpm test --run` (14 passed), `pnpm build` all passed.
-- Backend via existing backend/.venv/Scripts/python.exe: ruff format (156 files), ruff check, pytest (570 passed, 1 existing skip) passed.
-- Offline evaluations passed via `python -X utf8 -m evals.offline --markdown`: guardrails, query analysis, cache safety gates green.
-- Documentation and hygiene guards passed using the existing virtual-environment Python.
-- Script syntax, deterministic seed checks, README/report equality, local documentation links, and `git diff --check` passed.
-- Server-render checks passed for initial, playback, both supported answers, missing evidence, and grounding failure. HTTP requests to demo routes/modules returned 200.
+- The landing page opens the recorded demo directly and offers the same light and dark theme choice as the replay. Highlighted source labels and interactive focus indicators are easier to read.
+- Chat and replay use side-by-side evidence at the desktop breakpoint. At mobile width, chat opens a bottom sheet and replay stacks its evidence below the answer.
+- Evidence shortcuts work while focus is inside the panel. Brackets step between citations and Escape returns focus to the opening citation. Replay keeps focus on its button during playback and announces progress. Chat distinguishes loading, empty, and failed history.
+- Added Vitest markup checks and Chrome DOM tests for the saved scenarios, themes, layouts, keyboard behavior, and chat states. Chrome uses a local mock API for authenticated chat.
+- Hardened replay seeding and launcher failure handling. The results script validates its inputs and has a README table parity test. Added backend edge cases for citation order, exact quotes, refusal handling, and query filters. Fixed fiscal prefixes on both endpoints of a year range.
+- README uses real local Chrome captures of the Apple margin replay. The measured PNG dimensions are 1280 x 900 for the dark desktop capture and 375 x 1802 for the light mobile capture.
 
-## UI revamp (this session, verified in the browser pane against a local mock API)
-- Teal brand accent with semantic success/warning/info tokens; measured contrast: text tokens at least 4.5:1 in dark and light after darkening the light warning color.
-- Router-path badge on answers, streaming progress card with elapsed time, citation chips with numbered badges, evidence panel with citation stepping (`[`/`]`), verbatim quote check, facts grid, EDGAR button, richer empty state.
-- Checked at 375 px and 1024 px in light and dark; no horizontal overflow on landing or chat. The replay demo was checked in dark and light.
-- Not verified: axe/Playwright audit (not a dependency), the 1280 px side-panel layout visually (pane is 1024 px), live streaming against the real backend.
+## Local verification (measured)
 
-## Unverified / known limitations
-- Baseline `./verify --fast` could not execute in PowerShell. `bash ./verify --fast` failed because uv/Python were absent from PATH and pnpm install needed a TTY. Frontend lint/tests passed in that baseline.
-- Existing virtual-environment Python later ran the component checks above. Dependency sync and the complete fast/full wrapper remain unverified; no tools were installed.
-- Offline eval's initial run hit Windows console encoding; the UTF-8 retry passed. Pytest emitted an existing cache-write permission warning.
-- The existing integration module is skipped unless RUN_RETRIEVAL_INTEGRATION=1. Live auth, DB, retrieval, paid evals, and hosted deployment were not exercised.
-- Visual/responsive browser checks and automated axe auditing remain unverified: browser access host unavailable; automatic approval rejected native Microsoft Edge access because Computer Use was not approved for that app.
-- Replay is preset recorded output, not live research; it includes saved excerpts rather than full neighboring passages or original filing links.
-- docs/spec.md is absent; existing architecture/client brief and context documents supplied the workflow.
+| Check | Result |
+| --- | --- |
+| Frontend Vitest | 39 passed in 6 files, including 19 Chrome cases |
+| Frontend ESLint, TypeScript and Vite production build | Passed |
+| Chrome layout and axe-core 4.10.3 | Zero horizontal overflow and zero WCAG A/AA rule violations in the audited landing, chat with evidence, and replay with evidence states at both 375 px and 1280 px in both themes |
+| Node launcher and report tests | 8 passed, including byte-for-byte replay fixture and README table parity |
+| Backend pytest | 579 passed, 1 existing live integration skip |
+| Backend Ruff | Formatting passed for 156 files. Lint passed |
+| Backend offline evaluation | All gates passed. Guardrail precision, recall and F1 were 1.000 with 0 false positives. Query analysis and cache safety accuracy were 1.000 |
+| Repository guards | Docs, hygiene, diff and commit checks passed. Diff used command-local Windows file-mode handling as described below |
 
-## Next
-1. Run axe on the chat and demo routes; check the 1280 px side panel and keyboard paths.
-2. Run `bash ./verify --full` with uv and Python on PATH, then verify live services with configured credentials and corpus.
-3. Review and push `agent/v1-finish` with the push script.
+## Skipped or run through a fallback
 
-## Existing changes preserved
-- `verify` already had a 100755 -> 100644 mode change at session start; its contents were not changed. The first COMMIT_PLAN.txt line records this for owner review.
-- COMMIT_PLAN.txt is locally ignored by .git/info/exclude; that read-only configuration was preserved.
+- Git Bash ran the fast wrapper at baseline. Its docs and hygiene steps passed, and the remaining steps stopped at missing uv or pnpm commands. The full wrapper and locked dependency installs were skipped locally. Frontend checks used the existing installed packages directly.
+- The backend venv launcher points to a missing Python executable. Pytest and offline evaluations ran through a repository-local CPython 3.12.10 with the existing venv packages. Ruff ran through the existing standalone executable.
+- The Windows worktree already reported a 100755 to 100644 mode change for the verify wrapper. Its tracked content and mode were preserved. The local diff guard ran with Git's file-mode comparison disabled for that command only.
+- Live Supabase, retrieval, paid evaluations, hosted deployment, and manual screen-reader testing were outside the local verification run.

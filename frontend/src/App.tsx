@@ -20,12 +20,12 @@ function ProtectedRoute() {
   if (loading) {
     return (
       <div aria-label="Loading workspace" className="flex h-svh" role="status">
-        <div className="w-64 shrink-0 space-y-2 border-r bg-sidebar p-3">
+        <div className="hidden w-64 shrink-0 space-y-2 border-r bg-sidebar p-3 md:block">
           <Skeleton className="h-8 w-full" />
           <Skeleton className="h-8 w-full" />
         </div>
-        <div className="flex-1 p-6">
-          <Skeleton className="h-4 w-48" />
+        <div className="min-w-0 flex-1 p-6">
+          <Skeleton className="h-4 w-48 max-w-full" />
         </div>
       </div>
     )

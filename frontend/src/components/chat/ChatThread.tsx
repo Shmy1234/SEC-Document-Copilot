@@ -126,8 +126,9 @@ export function ChatThread({ threadId, hasTitle, onThreadChanged }: ChatThreadPr
   /** Closing the rail returns focus to the chip that opened it. */
   const closeEvidence = useCallback(() => {
     setSelected(null)
-    lastChipRef.current?.focus()
+    const chip = lastChipRef.current
     lastChipRef.current = null
+    requestAnimationFrame(() => chip?.focus())
   }, [])
 
   const selectCitation = useCallback(
@@ -165,7 +166,7 @@ export function ChatThread({ threadId, hasTitle, onThreadChanged }: ChatThreadPr
   }
 
   return (
-    <div className="flex min-h-0 flex-1">
+    <div className="flex min-h-0 min-w-0 flex-1">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <Conversation>
           <ConversationContent className="mx-auto w-full max-w-3xl px-4 py-6">

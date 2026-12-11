@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
 
 import { ThemeContext, type Theme } from '@/app/theme-context'
 
@@ -9,31 +9,36 @@ function readStoredTheme(): Theme {
   return stored === 'light' || stored === 'system' ? stored : 'dark'
 }
 
+function systemTheme() {
+  return window.matchMedia('(prefers-color-scheme: dark)')
+}
+
+function subscribeToSystemTheme(update: () => void) {
+  const media = systemTheme()
+  media.addEventListener('change', update)
+  return () => media.removeEventListener('change', update)
+}
+
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<Theme>(readStoredTheme)
 
-  useEffect(() => {
-    const media = window.matchMedia('(prefers-color-scheme: dark)')
-    const apply = () => {
-      const dark = theme === 'dark' || (theme === 'system' && media.matches)
-      document.documentElement.classList.toggle('dark', dark)
-    }
+  const systemDark = useSyncExternalStore(subscribeToSystemTheme, () => systemTheme().matches)
+  const resolvedTheme = theme === 'system' ? (systemDark ? 'dark' : 'light') : theme
 
-    apply()
-    if (theme !== 'system') return
-    media.addEventListener('change', apply)
-    return () => media.removeEventListener('change', apply)
-  }, [theme])
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', resolvedTheme === 'dark')
+  }, [resolvedTheme])
 
   const value = useMemo(
     () => ({
       theme,
+      resolvedTheme,
       setTheme: (next: Theme) => {
         localStorage.setItem(STORAGE_KEY, next)
         setThemeState(next)
       },
     }),
-    [theme],
+    [theme, resolvedTheme],
   )
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>

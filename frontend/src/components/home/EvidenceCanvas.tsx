@@ -99,25 +99,18 @@ function useActiveBeat(blocks: React.RefObject<(HTMLDivElement | null)[]>) {
 
 function BeatCopy({
   beat,
-  active,
   attach,
 }: {
   beat: (typeof BEATS)[number]
-  active: boolean
   attach: (block: HTMLDivElement | null) => void
 }) {
   return (
     <div className="flex min-h-[72svh] flex-col justify-center" ref={attach}>
-      <motion.div
-        animate={{ opacity: active ? 1 : 0.3 }}
-        className="max-w-lg"
-        initial={false}
-        transition={{ duration: 0.4 }}
-      >
+      <div className="max-w-lg">
         <Eyebrow className="block">{beat.n}</Eyebrow>
         <h2 className="mt-3 font-display text-3xl font-medium tracking-tight">{beat.title}</h2>
         <p className="mt-4 text-[0.9375rem] leading-relaxed text-muted-foreground">{beat.body}</p>
-      </motion.div>
+      </div>
     </div>
   )
 }
@@ -138,7 +131,6 @@ function PinnedEvidence() {
       <div>
         {BEATS.map((beat, index) => (
           <BeatCopy
-            active={index === activeBeat}
             attach={attach(index)}
             beat={beat}
             key={beat.n}

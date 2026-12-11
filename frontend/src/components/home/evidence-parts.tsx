@@ -103,7 +103,7 @@ export function RankedList({ className }: { className?: string }) {
           key={row.source}
         >
           <span className="font-display text-xs tabular-nums">{row.score}</span>
-          <span className="font-display text-[10px] tracking-wide text-muted-foreground">
+          <span className={cn('font-display text-[10px] tracking-wide', row.hit ? 'text-paper-foreground' : 'text-muted-foreground')}>
             {row.source}
           </span>
           <div className="ml-auto h-1 w-24 overflow-hidden rounded-full bg-border">
