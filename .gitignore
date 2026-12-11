@@ -101,3 +101,4 @@ backend/finetune/out/
 /context/
 artifacts/
 .hypothesis/
+.pnpm-store/
