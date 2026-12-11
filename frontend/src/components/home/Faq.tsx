@@ -37,7 +37,7 @@ export function Faq() {
   return (
     <section className="mx-auto max-w-4xl px-6 py-16">
       <Eyebrow className="block">Questions</Eyebrow>
-      <h2 className="mt-3 font-display text-3xl font-medium tracking-tight">Before You Sign In</h2>
+      <h2 className="mt-3 font-display text-3xl font-semibold tracking-tight">Before you sign in</h2>
 
       <Accordion className="mt-8" multiple={false}>
         {QUESTIONS.map((item) => (
