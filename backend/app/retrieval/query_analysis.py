@@ -35,11 +35,12 @@ COMPANY_TICKERS: dict[str, str] = {
 _COMPANY = re.compile(
     r"\b(" + "|".join(map(re.escape, COMPANY_TICKERS)) + r")(?:'s)?\b", re.IGNORECASE
 )
-_YEAR = re.compile(r"\b(?:fiscal\s*(?:year\s*)?|fy\s*'?)?(20\d{2})\b", re.IGNORECASE)
+_FISCAL_PREFIX = r"(?:fiscal\s*(?:year\s*)?|fy\s*'?)?"
+_YEAR_TOKEN = _FISCAL_PREFIX + r"(20\d{2})\b"
+_YEAR = re.compile(r"\b" + _YEAR_TOKEN, re.IGNORECASE)
 _SHORT_FY = re.compile(r"\bfy\s*'?(\d{2})\b", re.IGNORECASE)
 _YEAR_RANGE = re.compile(
-    r"\b(20\d{2})\s*(?:-|–|to|through|and)\s*(?:fiscal\s*(?:year\s*)?|fy\s*)?(20\d{2})\b",
-    re.IGNORECASE,
+    rf"\b{_YEAR_TOKEN}\s*(?:-|\u2013|to|through|and)\s*{_YEAR_TOKEN}", re.IGNORECASE
 )
 _FILING_TYPE = re.compile(r"\b(10-k|10-q|8-k)\b", re.IGNORECASE)
 
