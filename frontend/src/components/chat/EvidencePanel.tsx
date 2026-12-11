@@ -78,7 +78,7 @@ function EvidencePanelBody({ selection, citationIndexes, onStep, onClose }: Evid
     <>
       <div className="flex items-center justify-between gap-3 border-b px-4 py-2.5">
         <div className="flex min-w-0 items-baseline gap-2">
-          <h2 className="font-medium focus:outline-none" ref={headingRef} tabIndex={-1}>Evidence</h2>
+          <h2 className="font-medium focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring" ref={headingRef} tabIndex={-1}>Evidence</h2>
           {citationIndexes.length > 1 && position !== -1 ? (
             <span className="font-mono text-[0.6875rem] tabular-nums text-muted-foreground">
               {position + 1} / {citationIndexes.length}
@@ -118,7 +118,7 @@ function EvidencePanelBody({ selection, citationIndexes, onStep, onClose }: Evid
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-4 [overflow-wrap:anywhere]">
         {error ? (
           <ErrorNotice
             description={error.description}
@@ -207,13 +207,13 @@ function FilingFacts({ source }: { source: CitationSource }) {
     ['Page', source.page_number === null ? '—' : String(source.page_number)],
   ]
   return (
-    <dl className="grid grid-cols-3 gap-x-3 gap-y-2 rounded-md border bg-card/50 p-3">
+    <dl className="grid grid-cols-2 gap-x-3 gap-y-2 rounded-md border bg-card/50 p-3">
       {facts.map(([label, value]) => (
         <div className="min-w-0" key={label}>
           <dt className="font-mono text-[0.625rem] tracking-tight text-muted-foreground uppercase">
             {label}
           </dt>
-          <dd className="truncate font-mono text-xs tabular-nums" title={value}>{value}</dd>
+          <dd className="font-mono text-xs tabular-nums">{value}</dd>
         </div>
       ))}
     </dl>
@@ -287,7 +287,7 @@ export function EvidencePanel({ selection, citationIndexes, onNavigate, onClose 
   if (isSheet) {
     return (
       <Sheet onOpenChange={(open) => !open && onClose()} open>
-        <SheetContent className="flex h-[80svh] flex-col p-0" onKeyDown={(event) => handleCitationKeys(event, step)} showCloseButton={false} side="bottom">
+        <SheetContent className="flex h-[80svh] flex-col p-0" finalFocus={false} initialFocus={(popup) => popup.querySelector<HTMLElement>('h2[tabindex="-1"]') ?? undefined} onKeyDown={(event) => handleCitationKeys(event, step)} showCloseButton={false} side="bottom">
           <SheetTitle className="sr-only">Evidence</SheetTitle>
           <EvidencePanelBody
             citationIndexes={citationIndexes}

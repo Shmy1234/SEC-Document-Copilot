@@ -60,7 +60,7 @@ const TOKENS: Token[] = CLAUSES.flatMap((clause, clauseIndex) => {
   ]
 })
 
-function AnswerText({ onSelect }: { onSelect: (n: number) => void }) {
+function AnswerText({ activeSource, onSelect }: { activeSource: number; onSelect: (n: number) => void }) {
   const reducedMotion = useReducedMotion()
 
   return (
@@ -79,6 +79,7 @@ function AnswerText({ onSelect }: { onSelect: (n: number) => void }) {
           <span key={token.order}>
             <motion.button
               animate={{ opacity: 1, scale: 1 }}
+              aria-pressed={activeSource === token.n}
               className="cursor-pointer rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
               initial={reducedMotion ? false : { opacity: 0, scale: 0.6 }}
               onClick={() => onSelect(token.n)}
@@ -174,14 +175,14 @@ export function Hero() {
         >
           <div className="flex items-baseline justify-between border-b border-border pb-3">
             <Eyebrow>Example</Eyebrow>
-            <Eyebrow>Hover a citation</Eyebrow>
+            <Eyebrow>Select a citation</Eyebrow>
           </div>
           <p className="mt-4 font-display text-[0.8125rem] leading-relaxed text-muted-foreground">
             <span className="text-foreground">{'> '}</span>
             {QUESTION}
           </p>
           <div className="mt-4">
-            <AnswerText onSelect={setActiveSource} />
+            <AnswerText activeSource={activeSource} onSelect={setActiveSource} />
           </div>
           <SourceExcerpt n={activeSource} />
           <p className="mt-4 font-display text-[10px] tracking-wide text-muted-foreground">
