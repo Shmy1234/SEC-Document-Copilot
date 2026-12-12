@@ -80,7 +80,7 @@ export function DemoWorkspace() {
               {recordings.cases.map((item) => (
                 <a
                   aria-current={item.id === scenario.id ? 'page' : undefined}
-                  className="group relative flex min-h-15 items-center justify-between gap-1 rounded-md border border-transparent border-l-2 px-3 py-2.5 outline-none transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 aria-[current=page]:border-l-primary aria-[current=page]:bg-selection"
+                  className="group relative flex min-h-15 items-center justify-between gap-1 rounded-md border border-transparent border-l-2 px-3 py-2.5 transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 aria-[current=page]:border-l-primary aria-[current=page]:bg-selection"
                   href={'/demo?case=' + item.id}
                   key={item.id}
                   onClick={(event) => {
