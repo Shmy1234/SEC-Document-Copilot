@@ -17,25 +17,25 @@ import { cn } from '@/lib/utils'
 const BEATS = [
   {
     n: '01',
-    title: 'The filing',
+    title: 'The Filing',
     body: 'A 10-K runs a few hundred pages. The answer is in two paragraphs of it. Ingestion keeps the whole document rather than a summary of it, so nothing is lost before you ask.',
     Stage: FilingSheet,
   },
   {
     n: '02',
-    title: 'Split in place',
-    body: 'Each chunk keeps the filing, the item, and the page it came from. That provenance is what makes a citation possible later: it is recorded at ingest, not reconstructed at answer time.',
+    title: 'Split in Place',
+    body: 'Each chunk keeps the filing, the item, and the page it came from. That provenance is what makes a citation possible later — it is recorded at ingest, not reconstructed at answer time.',
     Stage: ChunkGrid,
   },
   {
     n: '03',
-    title: 'Retrieved two ways',
+    title: 'Retrieved Two Ways',
     body: 'Vector search finds passages that mean the same thing. Full-text search finds the ones that say it. Both run against the corpus, and the results are ranked together.',
     Stage: RankedList,
   },
   {
     n: '04',
-    title: 'Answered with sources',
+    title: 'Answered with Sources',
     body: 'Every claim carries the passage it came from. Open a citation and you are reading the filing itself, not a paraphrase of it.',
     Stage: AnswerCard,
   },
@@ -99,18 +99,25 @@ function useActiveBeat(blocks: React.RefObject<(HTMLDivElement | null)[]>) {
 
 function BeatCopy({
   beat,
+  active,
   attach,
 }: {
   beat: (typeof BEATS)[number]
+  active: boolean
   attach: (block: HTMLDivElement | null) => void
 }) {
   return (
     <div className="flex min-h-[72svh] flex-col justify-center" ref={attach}>
-      <div className="max-w-lg">
+      <motion.div
+        animate={{ opacity: active ? 1 : 0.3 }}
+        className="max-w-lg"
+        initial={false}
+        transition={{ duration: 0.4 }}
+      >
         <Eyebrow className="block">{beat.n}</Eyebrow>
         <h2 className="mt-3 font-display text-3xl font-medium tracking-tight">{beat.title}</h2>
         <p className="mt-4 text-[0.9375rem] leading-relaxed text-muted-foreground">{beat.body}</p>
-      </div>
+      </motion.div>
     </div>
   )
 }
@@ -131,6 +138,7 @@ function PinnedEvidence() {
       <div>
         {BEATS.map((beat, index) => (
           <BeatCopy
+            active={index === activeBeat}
             attach={attach(index)}
             beat={beat}
             key={beat.n}

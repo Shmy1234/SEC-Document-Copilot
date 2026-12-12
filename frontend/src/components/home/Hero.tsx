@@ -4,8 +4,6 @@ import { useState } from 'react'
 import { Logo } from '@/components/brand/Logo'
 import { Cite, Eyebrow } from '@/components/home/evidence-parts'
 import { StartLink } from '@/components/home/StartLink'
-import { buttonVariants } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
 
 const QUESTION = 'how did nvidia describe data center demand in 2023 vs 2024?'
 
@@ -60,7 +58,7 @@ const TOKENS: Token[] = CLAUSES.flatMap((clause, clauseIndex) => {
   ]
 })
 
-function AnswerText({ activeSource, onSelect }: { activeSource: number; onSelect: (n: number) => void }) {
+function AnswerText({ onSelect }: { onSelect: (n: number) => void }) {
   const reducedMotion = useReducedMotion()
 
   return (
@@ -79,7 +77,6 @@ function AnswerText({ activeSource, onSelect }: { activeSource: number; onSelect
           <span key={token.order}>
             <motion.button
               animate={{ opacity: 1, scale: 1 }}
-              aria-pressed={activeSource === token.n}
               className="cursor-pointer rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
               initial={reducedMotion ? false : { opacity: 0, scale: 0.6 }}
               onClick={() => onSelect(token.n)}
@@ -112,9 +109,9 @@ function SourceExcerpt({ n }: { n: number }) {
       transition={{ duration: 0.25 }}
     >
       <Eyebrow className="block">{source.label}</Eyebrow>
-      <p className="mt-2 font-document text-sm leading-relaxed text-muted-foreground">
+      <p className="mt-2 text-[0.8125rem] leading-relaxed text-muted-foreground">
         {source.lead}
-        <span className="box-decoration-clone rounded-sm bg-highlight px-0.5 text-paper-foreground">{source.quote}</span>
+        <span className="bg-highlight text-paper-foreground">{source.quote}</span>
         {source.tail}
       </p>
     </motion.div>
@@ -130,17 +127,17 @@ export function Hero() {
       {/* Deliberately not a nav bar: a mark, a way in, and nothing else. */}
       <div className="flex items-center justify-between">
         <Logo />
-        <div className="flex items-center gap-1">
-          <StartLink size="sm" variant="ghost">Sign in</StartLink>
-        </div>
+        <StartLink size="sm" variant="ghost">
+          Sign in
+        </StartLink>
       </div>
 
       {/* Title Case in a monospace face is far wider than lowercase, so the
           headline takes the full column rather than sharing a row with the demo. */}
-      <h1 className="mt-12 font-display text-[clamp(1.75rem,6vw,4.75rem)] leading-[1.06] font-semibold tracking-[-0.035em] lg:mt-16">
-        {'Specify the filing. '}
+      <h1 className="mt-12 font-display text-[clamp(1.375rem,7vw,6rem)] leading-[1.05] font-medium tracking-[-0.04em] lg:mt-16">
+        {'Specify the Filing. '}
         <br />
-        Get the passage back.
+        Get the Passage Back.
       </h1>
 
       <div className="mt-12 grid gap-10 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-16">
@@ -149,43 +146,43 @@ export function Hero() {
         <div className="flex flex-col justify-between gap-8">
           <p className="text-lg leading-relaxed text-muted-foreground lg:text-xl">
             Document Copilot answers questions about the 10-K filings of Apple, Microsoft, NVIDIA, Alphabet, and Amazon from fiscal 2021 to 2025. 
-            Every answer keeps its evidence attached, so you can check the claim before using it.
-            Explore recorded answers without an account, or sign in to research the corpus.
+            Built for the part of the job where you have to defend your answer from the reviewer. 
+            Quickly get the passage you need to defend your answer. 
+            Sign in to run it against the corpus. See how it works below. 
           </p>
           <div className="flex flex-wrap items-center gap-3">
-            <a className={cn(buttonVariants({ size: 'lg' }), 'h-11 px-5 text-sm')} href="/demo">Try the recorded demo</a>
-            <StartLink className="h-11 px-5 text-sm" size="lg" variant="outline">
+            <StartLink className="h-11 px-5 text-sm" size="lg">
               Start asking
             </StartLink>
             <a
-              className="inline-flex min-h-11 items-center text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+              className="font-display text-xs tracking-wide text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
               href="#how-it-works"
             >
-              See how it works ↓
+              See How It Works ↓
             </a>
           </div>
         </div>
 
         <motion.div
           animate={{ opacity: 1, y: 0 }}
-          className="rounded-lg border border-t-2 border-t-brand bg-paper p-6 text-paper-foreground shadow-sm"
+          className="rounded-xl bg-paper p-6 text-paper-foreground shadow-sm ring-1 ring-border"
           initial={reducedMotion ? false : { opacity: 0, y: 16 }}
-          transition={{ duration: 0.45 }}
+          transition={{ duration: 0.5 }}
         >
           <div className="flex items-baseline justify-between border-b border-border pb-3">
             <Eyebrow>Example</Eyebrow>
-            <Eyebrow>Select a citation</Eyebrow>
+            <Eyebrow>Hover a citation</Eyebrow>
           </div>
-          <p className="mt-4 font-mono text-xs leading-relaxed text-muted-foreground">
+          <p className="mt-4 font-display text-[0.8125rem] leading-relaxed text-muted-foreground">
             <span className="text-foreground">{'> '}</span>
             {QUESTION}
           </p>
           <div className="mt-4">
-            <AnswerText activeSource={activeSource} onSelect={setActiveSource} />
+            <AnswerText onSelect={setActiveSource} />
           </div>
           <SourceExcerpt n={activeSource} />
-          <p className="mt-4 text-xs text-muted-foreground">
-            Illustrative example. Try the recorded demo or sign in to run live queries against the corpus.
+          <p className="mt-4 font-display text-[10px] tracking-wide text-muted-foreground">
+            Illustrative example. Sign in to run it against the corpus.
           </p>
         </motion.div>
       </div>

@@ -24,16 +24,16 @@ export function SiteFooter() {
             </StartLink>
             {session ? null : (
               <Link
-                className="inline-flex min-h-11 items-center text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                className="font-display text-xs tracking-wide text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
                 to="/sign-up"
               >
-                Create an account
+                Create an Account
               </Link>
             )}
           </div>
         </div>
 
-        <p className="mt-10 font-mono text-xs tracking-wide text-muted-foreground uppercase">
+        <p className="mt-10 font-display text-[10px] tracking-[0.18em] text-muted-foreground uppercase">
           {`© ${new Date().getFullYear()} Document Copilot`}
         </p>
       </div>

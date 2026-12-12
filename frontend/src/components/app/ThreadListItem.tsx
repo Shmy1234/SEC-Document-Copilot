@@ -35,7 +35,7 @@ export function ThreadListItem({ thread, active, running, onDelete }: ThreadList
         {running ? (
           <span
             aria-label="Answering"
-            className="size-1.5 shrink-0 rounded-full bg-primary transition-opacity group-focus-within/menu-item:opacity-0 group-hover/menu-item:opacity-0 motion-safe:animate-pulse"
+            className="size-1.5 shrink-0 animate-pulse rounded-full bg-primary transition-opacity group-focus-within/menu-item:opacity-0 group-hover/menu-item:opacity-0"
             role="status"
           />
         ) : null}
