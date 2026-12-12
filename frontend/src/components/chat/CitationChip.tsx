@@ -24,10 +24,10 @@ export const CitationChip = forwardRef<HTMLButtonElement, CitationChipProps>(
             <button
               aria-pressed={selected}
               className={cn(
-                'inline-flex min-h-7 max-w-full items-center gap-1.5 rounded-md border px-1.5 py-1 font-mono text-[0.6875rem] transition-colors',
+                'inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-md border px-2 py-1 font-mono text-xs transition-colors',
                 'focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none',
                 selected
-                  ? 'border-brand bg-brand/15 text-foreground'
+                  ? 'border-brand bg-brand-subtle text-foreground'
                   : 'text-muted-foreground hover:border-brand/50 hover:bg-muted hover:text-foreground',
               )}
               onClick={onSelect}
@@ -53,10 +53,10 @@ export const CitationChip = forwardRef<HTMLButtonElement, CitationChipProps>(
             citationLabel={citation.citation_label}
             locationLabel={citation.location_label}
           />
-          <blockquote className="border-l-2 border-brand pl-2.5 text-[0.8125rem] leading-relaxed">
+          <blockquote className="border-l-2 border-brand pl-2.5 font-document text-sm leading-relaxed">
             <span className="line-clamp-3">{citation.quoted_text}</span>
           </blockquote>
-          <p className="text-[0.6875rem] text-muted-foreground">Click to open the full passage</p>
+          <p className="text-xs text-muted-foreground">Click to open the full passage</p>
         </HoverCardContent>
       </HoverCard>
     )

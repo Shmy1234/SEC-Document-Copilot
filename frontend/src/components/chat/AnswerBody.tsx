@@ -30,7 +30,7 @@ export const AnswerBody = memo(function AnswerBody({ text, streaming }: AnswerBo
       {streaming ? (
         <span
           aria-hidden
-          className="ml-0.5 inline-block h-3.5 w-[2px] translate-y-0.5 animate-pulse bg-foreground"
+          className="ml-0.5 inline-block h-3.5 w-[2px] translate-y-0.5 bg-foreground motion-safe:animate-pulse"
         />
       ) : null}
     </div>

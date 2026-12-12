@@ -6,6 +6,7 @@ import { ThemeToggle } from '@/components/common/ThemeToggle'
 import { Cite, Eyebrow } from '@/components/home/evidence-parts'
 import { StartLink } from '@/components/home/StartLink'
 import { buttonVariants } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 
 const QUESTION = 'how did nvidia describe data center demand in 2023 vs 2024?'
 
@@ -112,9 +113,9 @@ function SourceExcerpt({ n }: { n: number }) {
       transition={{ duration: 0.25 }}
     >
       <Eyebrow className="block">{source.label}</Eyebrow>
-      <p className="mt-2 text-[0.8125rem] leading-relaxed text-muted-foreground">
+      <p className="mt-2 font-document text-sm leading-relaxed text-muted-foreground">
         {source.lead}
-        <span className="bg-highlight text-paper-foreground">{source.quote}</span>
+        <span className="box-decoration-clone rounded-sm bg-highlight px-0.5 text-paper-foreground">{source.quote}</span>
         {source.tail}
       </p>
     </motion.div>
@@ -138,10 +139,10 @@ export function Hero() {
 
       {/* Title Case in a monospace face is far wider than lowercase, so the
           headline takes the full column rather than sharing a row with the demo. */}
-      <h1 className="mt-12 font-display text-[clamp(1.375rem,7vw,6rem)] leading-[1.05] font-medium tracking-[-0.04em] lg:mt-16">
-        {'Specify the Filing. '}
+      <h1 className="mt-12 font-display text-[clamp(1.75rem,6vw,4.75rem)] leading-[1.06] font-semibold tracking-[-0.035em] lg:mt-16">
+        {'Specify the filing. '}
         <br />
-        Get the Passage Back.
+        Get the passage back.
       </h1>
 
       <div className="mt-12 grid gap-10 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-16">
@@ -154,30 +155,30 @@ export function Hero() {
             Explore recorded answers without an account, or sign in to research the corpus.
           </p>
           <div className="flex flex-wrap items-center gap-3">
-            <a className={buttonVariants({ size: 'lg' })} href="/demo">Try the recorded demo</a>
+            <a className={cn(buttonVariants({ size: 'lg' }), 'h-11 px-5 text-sm')} href="/demo">Try the recorded demo</a>
             <StartLink className="h-11 px-5 text-sm" size="lg" variant="outline">
               Start asking
             </StartLink>
             <a
-              className="font-display text-xs tracking-wide text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+              className="inline-flex min-h-11 items-center text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
               href="#how-it-works"
             >
-              See How It Works ↓
+              See how it works ↓
             </a>
           </div>
         </div>
 
         <motion.div
           animate={{ opacity: 1, y: 0 }}
-          className="rounded-xl bg-paper p-6 text-paper-foreground shadow-sm ring-1 ring-border"
+          className="rounded-lg border border-t-2 border-t-brand bg-paper p-6 text-paper-foreground shadow-sm"
           initial={reducedMotion ? false : { opacity: 0, y: 16 }}
-          transition={{ duration: 0.5 }}
+          transition={{ duration: 0.45 }}
         >
           <div className="flex items-baseline justify-between border-b border-border pb-3">
             <Eyebrow>Example</Eyebrow>
             <Eyebrow>Select a citation</Eyebrow>
           </div>
-          <p className="mt-4 font-display text-[0.8125rem] leading-relaxed text-muted-foreground">
+          <p className="mt-4 font-mono text-xs leading-relaxed text-muted-foreground">
             <span className="text-foreground">{'> '}</span>
             {QUESTION}
           </p>
@@ -185,8 +186,8 @@ export function Hero() {
             <AnswerText activeSource={activeSource} onSelect={setActiveSource} />
           </div>
           <SourceExcerpt n={activeSource} />
-          <p className="mt-4 font-display text-[10px] tracking-wide text-muted-foreground">
-            Illustrative example. Sign in to run it against the corpus.
+          <p className="mt-4 text-xs text-muted-foreground">
+            Illustrative example. Try the recorded demo or sign in to run live queries against the corpus.
           </p>
         </motion.div>
       </div>

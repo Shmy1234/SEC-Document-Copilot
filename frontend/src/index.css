@@ -12,102 +12,76 @@
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 
-  /* Filing identity and figures read as records, not prose. System stack — no font dependency. */
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --display: "Geist Variable", system-ui, sans-serif;
+  --document: Georgia, Cambria, "Times New Roman", serif;
 
-  /* Landing page only. The face is loaded inside the lazy home chunk, so the
-     workspace never pays for it — the fallback here is what /app resolves to. */
-  --display: "Geist Mono Variable", var(--mono);
-
-  /* Filings render on a sheet, not on chrome, so the document reads as a document. */
-  --paper: oklch(1 0 0);
-  --paper-foreground: oklch(0.145 0 0);
-  /* The one non-neutral value on the site. It means exactly one thing: retrieved. */
-  --highlight: oklch(0.92 0.05 185);
-  --brand: oklch(0.5 0.1 185);
-  --brand-foreground: oklch(0.99 0 0);
-  --success: oklch(0.52 0.13 150);
-  --warning: oklch(0.52 0.12 70);
-  --info: oklch(0.55 0.12 245);
-
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: var(--brand);
-  --primary-foreground: var(--brand-foreground);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.49 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.63 0 0);
-  --ring: var(--brand);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-
-  /* Tighter than the shadcn default: this is a dense internal tool, not a marketing page. */
+  --background: #f6f4ee;
+  --foreground: #18263a;
+  --card: #fffdf8;
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --paper: #fdf8ed;
+  --paper-foreground: #223248;
+  --highlight: #d6ebe2;
+  --brand: #24786a;
+  --brand-foreground: #ffffff;
+  --brand-subtle: #e2efe9;
+  --primary: #3157b7;
+  --primary-foreground: #ffffff;
+  --primary-hover: #284795;
+  --selection: #e5ebf9;
+  --secondary: #ebe8df;
+  --secondary-foreground: var(--foreground);
+  --muted: #eeece5;
+  --muted-foreground: #526176;
+  --accent: #edf0f5;
+  --accent-foreground: var(--foreground);
+  --border: #d7d8d1;
+  --input: #778397;
+  --ring: var(--primary);
+  --success: #176a4c;
+  --warning: #855213;
+  --info: #2854a7;
+  --destructive: #a52c39;
   --radius: 0.5rem;
-
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: var(--brand);
-  --sidebar-primary-foreground: var(--brand-foreground);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: var(--brand);
+  --sidebar: #eeece4;
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--selection);
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
 }
 
 .dark {
   color-scheme: dark;
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --paper: oklch(0.185 0 0);
-  --paper-foreground: oklch(0.985 0 0);
-  --highlight: oklch(0.38 0.07 185);
-  --brand: oklch(0.8 0.12 182);
-  --brand-foreground: oklch(0.18 0.03 185);
-  --success: oklch(0.76 0.15 150);
-  --warning: oklch(0.82 0.13 80);
-  --info: oklch(0.75 0.11 245);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: var(--brand);
-  --primary-foreground: var(--brand-foreground);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(0.57 0 0);
-  --ring: var(--brand);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: var(--brand);
-  --sidebar-primary-foreground: var(--brand-foreground);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: var(--brand);
+  --background: #101824;
+  --foreground: #f2f4f8;
+  --card: #162333;
+  --paper: #1e2d3d;
+  --paper-foreground: #edf2f7;
+  --highlight: #2b534e;
+  --brand: #83d2bd;
+  --brand-foreground: #112923;
+  --brand-subtle: #203c3b;
+  --primary: #a8beff;
+  --primary-foreground: #14254d;
+  --primary-hover: #c2d1ff;
+  --selection: #263853;
+  --secondary: #263648;
+  --muted: #243244;
+  --muted-foreground: #afbed0;
+  --accent: #28384a;
+  --border: #39495c;
+  --input: #8194ad;
+  --success: #84d4ae;
+  --warning: #efc081;
+  --info: #aac4ff;
+  --destructive: #ffabaf;
+  --sidebar: #131e2c;
 }
 
 @theme inline {
@@ -115,11 +89,15 @@
   --font-sans: "Geist Variable", system-ui, sans-serif;
   --font-mono: var(--mono);
   --font-display: var(--display);
+  --font-document: var(--document);
   --color-paper: var(--paper);
   --color-paper-foreground: var(--paper-foreground);
   --color-highlight: var(--highlight);
   --color-brand: var(--brand);
   --color-brand-foreground: var(--brand-foreground);
+  --color-brand-subtle: var(--brand-subtle);
+  --color-selection: var(--selection);
+  --color-primary-hover: var(--primary-hover);
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-info: var(--info);
@@ -131,11 +109,6 @@
   --color-sidebar-primary: var(--sidebar-primary);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -163,6 +136,10 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+html:has(dialog[data-replay-evidence][open]) {
+  overflow: hidden;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring;
@@ -186,7 +163,7 @@
 @layer components {
   /* Markdown answer body. Scoped so it can never leak into chrome. */
   .answer-prose {
-    @apply text-sm leading-relaxed [overflow-wrap:anywhere];
+    @apply text-base leading-relaxed [overflow-wrap:anywhere];
   }
   .answer-prose > * + * {
     @apply mt-3;

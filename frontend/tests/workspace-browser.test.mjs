@@ -175,15 +175,21 @@ describe.skipIf(!installed)('workspace in Chrome', () => {
     await waitFor(aside)
     await browser.ready('document.activeElement.matches("aside h2")')
     expect(await browser.evaluate('document.documentElement.classList.contains("dark")')).toBe(theme === 'dark')
-    expect(await browser.evaluate('document.querySelector("aside").parentElement.className')).toContain('xl:grid-cols-')
-    const sideBySide = await browser.evaluate('document.querySelector("aside").offsetLeft > document.querySelector("section").offsetLeft')
-    expect(sideBySide).toBe(width === 1280)
-    await audit('replay ' + theme)
+    if (width === 1280) {
+      expect(await browser.evaluate('document.querySelector("aside").parentElement.className')).toContain('xl:grid-cols-')
+      const sideBySide = await browser.evaluate('document.querySelector("aside").offsetLeft > document.querySelector("section").offsetLeft')
+      expect(sideBySide).toBe(true)
+    } else {
+      expect(await browser.evaluate('Boolean(document.querySelector("dialog[data-replay-evidence]")?.open)')).toBe(true)
+      expect(await browser.evaluate('document.querySelector("aside").textContent')).toContain('Back to answer')
+    }
+    await audit('replay ' + width + ' ' + theme)
     if (capture && width === 1280 && theme === 'dark') await browser.screenshot('replay-desktop-dark')
     if (capture && width === 375 && theme === 'light') await browser.screenshot('replay-mobile-light', true)
     await browser.key('Escape')
     await browser.ready('document.activeElement.matches("section [aria-pressed=false]")')
     expect(await browser.evaluate('document.querySelector("aside")')).toBeNull()
+    expect(await browser.evaluate('document.querySelector("dialog[data-replay-evidence]")')).toBeNull()
   }, timeout)
 
   it.each(layouts)('audits landing at %i px in %s theme and follows the replay link', async (width, theme) => {

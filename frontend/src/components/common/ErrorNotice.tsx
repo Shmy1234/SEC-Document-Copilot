@@ -42,7 +42,8 @@ export function ErrorNotice({
       className={cn(
         'flex gap-3 rounded-lg border p-3.5',
         tone === 'failure' && 'border-destructive/30 bg-destructive/5',
-        tone !== 'failure' && 'bg-muted/40',
+        tone === 'offline' && 'border-info/50 bg-muted',
+        tone === 'withheld' && 'border-warning/60 bg-muted',
         className,
       )}
       role="alert"
@@ -51,7 +52,11 @@ export function ErrorNotice({
         aria-hidden
         className={cn(
           'mt-0.5 size-4 shrink-0',
-          tone === 'failure' ? 'text-destructive' : 'text-muted-foreground',
+          tone === 'failure'
+            ? 'text-destructive'
+            : tone === 'offline'
+              ? 'text-info'
+              : 'text-warning',
         )}
       />
       <div className="min-w-0 flex-1">

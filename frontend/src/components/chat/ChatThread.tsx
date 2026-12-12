@@ -169,7 +169,7 @@ export function ChatThread({ threadId, hasTitle, onThreadChanged }: ChatThreadPr
     <div className="flex min-h-0 min-w-0 flex-1">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <Conversation>
-          <ConversationContent className="mx-auto w-full max-w-3xl px-4 py-6">
+          <ConversationContent className="mx-auto w-full max-w-3xl px-5 py-8 sm:px-8">
             {loadingHistory ? (
               <div aria-label="Loading messages" className="space-y-6" role="status">
                 <Skeleton className="ml-auto h-9 w-2/5 rounded-xl" />
@@ -193,7 +193,7 @@ export function ChatThread({ threadId, hasTitle, onThreadChanged }: ChatThreadPr
                   if (message.role !== 'assistant') {
                     return (
                       <div className="flex justify-end" key={messageId(message)}>
-                        <div className="max-w-[75%] whitespace-pre-wrap [overflow-wrap:anywhere] rounded-xl border bg-muted px-3.5 py-2.5 text-foreground">
+                        <div className="max-w-[85%] rounded-lg border bg-selection px-4 py-3 text-base whitespace-pre-wrap text-foreground [overflow-wrap:anywhere]">
                           {messageText(message)}
                         </div>
                       </div>

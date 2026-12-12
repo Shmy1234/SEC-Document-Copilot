@@ -19,7 +19,7 @@ export function Eyebrow({ children, className }: { children: string; className?:
   return (
     <span
       className={cn(
-        'font-display text-[10px] tracking-[0.18em] text-muted-foreground uppercase',
+        'font-mono text-xs tracking-[0.06em] text-muted-foreground uppercase',
         className,
       )}
     >
@@ -102,8 +102,8 @@ export function RankedList({ className }: { className?: string }) {
           )}
           key={row.source}
         >
-          <span className="font-display text-xs tabular-nums">{row.score}</span>
-          <span className={cn('font-display text-[10px] tracking-wide', row.hit ? 'text-paper-foreground' : 'text-muted-foreground')}>
+          <span className="font-mono text-xs tabular-nums">{row.score}</span>
+          <span className={cn('font-mono text-xs tracking-wide', row.hit ? 'text-paper-foreground' : 'text-muted-foreground')}>
             {row.source}
           </span>
           <div className="ml-auto h-1 w-24 overflow-hidden rounded-full bg-border">
@@ -122,7 +122,7 @@ export function Cite({ n, className }: { n: number; className?: string }) {
   return (
     <sup
       className={cn(
-        'ml-0.5 rounded-[3px] bg-highlight px-1 py-px align-super font-display text-[10px] leading-none',
+        'ml-0.5 rounded-[3px] bg-highlight px-1 py-px align-super font-mono text-xs leading-none text-paper-foreground',
         className,
       )}
     >
@@ -148,7 +148,7 @@ export function AnswerCard({ className }: { className?: string }) {
         ].map((source) => (
           <div className="flex items-center gap-2" key={source.n}>
             <Cite n={source.n} />
-            <span className="font-display text-[10px] tracking-wide text-muted-foreground">
+            <span className="font-mono text-xs tracking-wide text-muted-foreground">
               {source.source}
             </span>
           </div>

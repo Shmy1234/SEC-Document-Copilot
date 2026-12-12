@@ -53,9 +53,9 @@ export const AssistantMessage = memo(function AssistantMessage({
       </div>
 
       {insufficientEvidence ? (
-        <div className="mb-3 flex items-center gap-2 rounded-md border bg-muted/40 px-2.5 py-1.5 text-muted-foreground">
-          <SearchX aria-hidden className="size-3.5 shrink-0" />
-          <span className="text-[0.8125rem]">No supporting passage found in the corpus, so no claim is cited</span>
+        <div className="mb-3 flex items-center gap-2 rounded-md border-l-2 border-info bg-muted px-3 py-2 text-muted-foreground">
+          <SearchX aria-hidden className="size-3.5 shrink-0 text-info" />
+          <span className="text-sm">No supporting passage found in the corpus, so no claim is cited</span>
         </div>
       ) : null}
 
@@ -90,7 +90,7 @@ export const AssistantMessage = memo(function AssistantMessage({
       ) : null}
 
       {!streaming && text ? (
-        <div className="mt-2 opacity-0 transition-opacity group-hover/message:opacity-100 focus-within:opacity-100">
+        <div className="mt-2 opacity-100 transition-opacity md:opacity-0 md:group-hover/message:opacity-100 md:focus-within:opacity-100">
           <Button
             aria-label={copied ? 'Answer copied' : 'Copy answer'}
             onClick={() => void copyAnswer()}

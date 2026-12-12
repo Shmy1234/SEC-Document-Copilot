@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { ChevronDown, ChevronUp, FileText, X } from 'lucide-react'
+import { ArrowLeft, ChevronDown, ChevronUp, FileText, X } from 'lucide-react'
 
 import { handleCitationKeys } from '@/components/chat/citation-nav'
 import { QuoteHighlight } from '@/components/chat/QuoteHighlight'
@@ -28,34 +28,40 @@ export function DemoEvidence({ citation, citations, onClose, onStep }: Props) {
   return (
     <aside
       aria-label="Recorded evidence"
-      className="min-w-0 rounded-xl border bg-card [overflow-wrap:anywhere] xl:sticky xl:top-6"
+      className="min-w-0 bg-paper text-paper-foreground [overflow-wrap:anywhere] md:rounded-lg md:border md:border-t-2 md:border-t-brand xl:sticky xl:top-6"
       onKeyDown={(event) => handleCitationKeys(event, onStep, onClose)}
     >
-      <div className="flex items-center justify-between border-b px-5 py-3">
-        <h2 className="flex items-center gap-2 font-medium focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring" ref={heading} tabIndex={-1}>
-          <FileText aria-hidden className="size-4 text-brand" /> Evidence{multiple ? <span className="text-xs text-muted-foreground">{position + 1} / {citations.length}</span> : null}
+      <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b bg-paper px-5 py-3 md:static md:rounded-t-lg">
+        <h2
+          className="flex items-center gap-2 font-semibold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+          id="recorded-evidence-heading"
+          ref={heading}
+          tabIndex={-1}
+        >
+          <FileText aria-hidden className="size-4 text-brand" /> Evidence
+          {multiple ? <span className="font-mono text-xs tabular-nums text-muted-foreground">{position + 1} / {citations.length}</span> : null}
         </h2>
         <div className="flex items-center">
           {multiple ? (
             <>
-              <Button aria-keyshortcuts="[" aria-label="Previous citation" disabled={position <= 0} onClick={() => onStep(-1)} size="icon-sm" variant="ghost"><ChevronUp /></Button>
-              <Button aria-keyshortcuts="]" aria-label="Next citation" disabled={position >= citations.length - 1} onClick={() => onStep(1)} size="icon-sm" variant="ghost"><ChevronDown /></Button>
+              <Button aria-keyshortcuts="[" aria-label="Previous citation" className="size-11 md:size-8" disabled={position <= 0} onClick={() => onStep(-1)} size="icon" variant="ghost"><ChevronUp /></Button>
+              <Button aria-keyshortcuts="]" aria-label="Next citation" className="size-11 md:size-8" disabled={position >= citations.length - 1} onClick={() => onStep(1)} size="icon" variant="ghost"><ChevronDown /></Button>
             </>
           ) : null}
-          <Button aria-keyshortcuts="Escape" aria-label="Close evidence" onClick={onClose} size="icon-sm" variant="ghost"><X /></Button>
+          <Button aria-keyshortcuts="Escape" className="min-h-11 md:hidden" onClick={onClose} variant="ghost"><ArrowLeft aria-hidden /> Back to answer</Button>
+          <Button aria-keyshortcuts="Escape" aria-label="Close evidence" className="hidden md:inline-flex" onClick={onClose} size="icon" variant="ghost"><X aria-hidden /></Button>
         </div>
       </div>
-      <div className="space-y-5 p-5">
+      <div className="space-y-5 px-5 py-6 sm:px-6 sm:py-7">
         <div>
-          <p className="font-mono text-xs text-brand">{citation.citation_label}</p>
-          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{citation.location_label}</p>
+          <p className="mb-2 font-mono text-xs text-brand">[{citation.citation_index + 1}]</p>
+          <h3 className="text-lg font-semibold tracking-tight">{citation.citation_label}</h3>
+          <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{citation.location_label}</p>
         </div>
-        <div className="rounded-lg border border-brand/30 bg-brand/5 p-4 text-sm">
+        <blockquote className="border-l-2 border-brand pl-4">
           <QuoteHighlight chunkText={citation.quoted_text} quotedText={citation.quoted_text} />
-        </div>
-        <p className="text-xs leading-relaxed text-muted-foreground">
-          Exact excerpt saved with this evaluation answer. The live workspace also loads surrounding passages and the original filing link.
-        </p>
+        </blockquote>
+        <p className="text-sm leading-relaxed text-muted-foreground">Exact excerpt saved with this evaluation answer. The live workspace also provides surrounding passages and the original filing link.</p>
         <dl className="border-t pt-3 text-xs">
           <dt className="text-muted-foreground">Source chunk</dt>
           <dd className="mt-1 break-all font-mono">{citation.chunk_id}</dd>

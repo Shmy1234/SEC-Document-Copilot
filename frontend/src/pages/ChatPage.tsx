@@ -106,11 +106,12 @@ export function ChatPage() {
         threads={threads}
       />
       <SidebarInset className="min-h-0 min-w-0 overflow-hidden" id="chat-main" tabIndex={-1}>
-        <header className="flex h-12 shrink-0 items-center gap-2 border-b px-3">
+        <header className="flex min-h-14 shrink-0 items-center gap-2 border-b bg-card px-3 sm:px-4">
           <SidebarTrigger />
-          <h1 className="min-w-0 truncate font-medium">
+          <h1 className="min-w-0 flex-1 truncate font-semibold">
             {activeThread?.title || (threadId ? 'New chat' : 'Document Copilot')}
           </h1>
+          <span className="shrink-0 rounded-md bg-brand-subtle px-2 py-1 text-xs font-medium">Live workspace</span>
         </header>
 
         {error ? (

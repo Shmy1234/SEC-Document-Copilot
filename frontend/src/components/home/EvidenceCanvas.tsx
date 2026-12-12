@@ -17,25 +17,25 @@ import { cn } from '@/lib/utils'
 const BEATS = [
   {
     n: '01',
-    title: 'The Filing',
+    title: 'The filing',
     body: 'A 10-K runs a few hundred pages. The answer is in two paragraphs of it. Ingestion keeps the whole document rather than a summary of it, so nothing is lost before you ask.',
     Stage: FilingSheet,
   },
   {
     n: '02',
-    title: 'Split in Place',
-    body: 'Each chunk keeps the filing, the item, and the page it came from. That provenance is what makes a citation possible later — it is recorded at ingest, not reconstructed at answer time.',
+    title: 'Split in place',
+    body: 'Each chunk keeps the filing, the item, and the page it came from. That provenance is what makes a citation possible later: it is recorded at ingest, not reconstructed at answer time.',
     Stage: ChunkGrid,
   },
   {
     n: '03',
-    title: 'Retrieved Two Ways',
+    title: 'Retrieved two ways',
     body: 'Vector search finds passages that mean the same thing. Full-text search finds the ones that say it. Both run against the corpus, and the results are ranked together.',
     Stage: RankedList,
   },
   {
     n: '04',
-    title: 'Answered with Sources',
+    title: 'Answered with sources',
     body: 'Every claim carries the passage it came from. Open a citation and you are reading the filing itself, not a paraphrase of it.',
     Stage: AnswerCard,
   },
