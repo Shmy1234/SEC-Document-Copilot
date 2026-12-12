@@ -1,5 +1,21 @@
 # PROGRESS
 
+## v3 design
+
+- Filing-desk treatment: warm paper and deep navy tokens with teal and blue accents, serif type only for filing excerpts, and a system theme default with a manual light and dark toggle.
+- The replay is a three-column desk at desktop width. The replay library holds the selected case, the center card holds the question and the recorded answer with its citations, and the evidence panel holds the exact source passage, its filing location and the source chunk id.
+- At mobile width the library becomes a two-column case grid above a single answer pane, and a citation opens a full-height passage sheet with a back control. Escape and back return focus to the citation that opened it.
+- Missing evidence and grounding failure cases show typed notices with a next action instead of an answer. Live chat, evidence panel, landing and sign-in pages use the same tokens and type scale. Pulses and transitions respect reduced motion.
+- README captures were retaken from the redesigned replay: 1440 x 900 dark desktop with the passage open, and 375 x 900 light mobile passage sheet.
+
+## v3 verification (measured)
+
+| Check | Result |
+| --- | --- |
+| `./verify --fast` | Passed: backend 579 passed and 1 skipped, frontend 39 passed in 6 files, lint, format, docs and hygiene |
+| Playwright with Chrome and axe-core | Landing, sign-in, replay idle, all four replay cases, and both passage views at 1440 and 375 px in light and dark themes. Zero horizontal overflow and zero WCAG A/AA or best-practice violations once the landing word fade-in settles |
+| Keyboard | Citations open the passage, Escape closes it, and focus returns to the opening citation at both widths |
+
 ## v2 polish
 
 - The landing page opens the recorded demo directly and offers the same light and dark theme choice as the replay. Highlighted source labels and interactive focus indicators are easier to read.
