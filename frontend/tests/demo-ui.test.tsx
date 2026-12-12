@@ -9,9 +9,9 @@ import recordings from '@/demo/recordings.json'
 const [margin, risk, missing, blocked] = recordings.cases
 const ignore = () => {}
 
-function renderAnswer(scenario: (typeof recordings.cases)[number], phase: 'ready' | 'playing' | 'done') {
+function renderAnswer(scenario: (typeof recordings.cases)[number], phase: 'ready' | 'playing' | 'paused' | 'done') {
   return renderToStaticMarkup(
-    <DemoAnswer onReplay={ignore} onSelect={ignore} phase={phase} scenario={scenario} selected={null} />,
+    <DemoAnswer onReplay={ignore} onStep={ignore} onReset={ignore} onSelect={ignore} phase={phase} scenario={scenario} selected={null} />,
   )
 }
 
@@ -36,12 +36,15 @@ describe('recorded answer states', () => {
     expect(withheld).not.toContain('Show passage')
   })
 
-  it('explains the idle state and announces playback while guarding against duplicate requests', () => {
+  it('offers named controls for pausing, stepping and resetting the recording', () => {
     expect(renderAnswer(margin, 'ready')).toContain('Replay a saved research turn')
     const playing = renderAnswer(margin, 'playing')
     expect(playing).toContain('role="status"')
-    expect(playing).toContain('aria-disabled="true"')
+    expect(playing).toContain('Pause replay')
+    expect(playing).toContain('Step to result')
+    expect(playing).toContain('Reset replay')
     expect(playing).not.toContain('Show passage')
+    expect(renderAnswer(margin, 'paused')).toContain('Resume replay')
   })
 })
 
