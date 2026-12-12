@@ -1,5 +1,3 @@
-import { Gauge } from 'lucide-react'
-
 import results from './results.json'
 
 const { accuracy, retrieval } = results
@@ -24,18 +22,16 @@ const figures = [
 
 export function DemoResults() {
   return (
-    <section aria-labelledby="measured-results" className="mt-8 rounded-lg border bg-card p-5 sm:px-7 sm:py-6">
+    <section aria-labelledby="measured-results" className="border-t-2 border-t-foreground px-4 py-8 sm:px-6">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-base font-semibold tracking-tight" id="measured-results">
-          <Gauge aria-hidden className="size-4 text-brand" /> Measured results
-        </h2>
+        <h2 className="font-heading text-xl font-semibold tracking-tight" id="measured-results">Measured results</h2>
         <p className="text-xs text-muted-foreground">Historical evaluation snapshot from the checked-in reports, not this replay</p>
       </div>
-      <dl className="mt-4 grid gap-5 sm:grid-cols-3">
+      <dl className="mt-5 grid sm:grid-cols-3 sm:divide-x">
         {figures.map((figure) => (
-          <div className="min-w-0 border-t pt-3" key={figure.label}>
+          <div className="min-w-0 border-t py-4 sm:pr-6 sm:[&:not(:first-child)]:pl-6" key={figure.label}>
             <dt className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{figure.label}</dt>
-            <dd className="mt-1 font-mono text-2xl font-semibold tracking-tight tabular-nums">{figure.value}</dd>
+            <dd className="mt-2 font-mono text-2xl font-semibold tracking-tight text-primary tabular-nums">{figure.value}</dd>
             <dd className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{figure.detail}</dd>
           </div>
         ))}
