@@ -3,9 +3,14 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 
 import { launchDemo } from './demo.mjs'
-import { formatRecordings } from './seed-demo.mjs'
+import { readReports } from './results.mjs'
+import { formatMeasured, formatRecordings } from './seed-demo.mjs'
 
 const read = (name) => readFileSync(new URL(name, import.meta.url), 'utf8')
+
+test('reproduces the measured results shown in the replay from the checked-in reports', () => {
+  assert.equal(formatMeasured(readReports()), read('../frontend/src/demo/results.json'))
+})
 
 test('reproduces the checked-in recording with all four distinct outcomes', () => {
   const { rows } = JSON.parse(read('../backend/evals/results/answer_runs/run1.json'))

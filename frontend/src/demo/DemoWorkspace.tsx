@@ -8,6 +8,7 @@ import { useIsMobile } from '@/hooks/use-mobile'
 import { DemoAnswer } from './DemoAnswer'
 import { DemoEvidence, type RecordedCitation } from './DemoEvidence'
 import { DemoEvidenceDialog } from './DemoEvidenceDialog'
+import { DemoResults } from './DemoResults'
 import { useReplayPlayback } from './use-replay-playback'
 import recordings from './recordings.json'
 
@@ -124,6 +125,7 @@ export function DemoWorkspace() {
             )}
           </div>
         </div>
+        <DemoResults />
         <footer className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t pt-4 text-sm text-muted-foreground">
           <p>Source: evaluation run 1. Playback timing is simulated.</p>
           <a className="inline-flex min-h-9 items-center gap-1.5 rounded-sm underline underline-offset-4 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2" href="https://github.com/Shmy1234/SEC-Document-Copilot">Code, architecture & live setup <ArrowUpRight aria-hidden className="size-3.5" /></a>
