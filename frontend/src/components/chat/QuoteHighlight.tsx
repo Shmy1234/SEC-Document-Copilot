@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react'
 import { findQuote } from '@/components/chat/quote-match'
 
 type QuoteHighlightProps = {
+  autoScroll?: boolean
   chunkText: string
   quotedText: string
 }
@@ -12,16 +13,17 @@ type QuoteHighlightProps = {
  * than lifted out of it. Falls back to plain text when the quote cannot be located,
  * because a wrong highlight is worse than none.
  */
-export function QuoteHighlight({ chunkText, quotedText }: QuoteHighlightProps) {
+export function QuoteHighlight({ autoScroll = true, chunkText, quotedText }: QuoteHighlightProps) {
   const markRef = useRef<HTMLElement>(null)
   const range = findQuote(chunkText, quotedText)
 
   useEffect(() => {
+    if (!autoScroll) return
     markRef.current?.scrollIntoView({
       block: 'nearest',
       behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
     })
-  }, [chunkText, quotedText])
+  }, [autoScroll, chunkText, quotedText])
 
   if (!range) {
     return <p className="font-document text-base leading-[1.65] whitespace-pre-wrap">{chunkText}</p>

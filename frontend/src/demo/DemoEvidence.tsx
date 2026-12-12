@@ -14,17 +14,50 @@ export type RecordedCitation = {
 }
 
 type Props = {
+  animateEntry?: boolean
   citation: RecordedCitation
   citations: readonly RecordedCitation[]
   onClose: () => void
   onStep: (direction: 1 | -1) => void
 }
 
-export function DemoEvidence({ citation, citations, onClose, onStep }: Props) {
+export function DemoEvidence({ animateEntry, citation, citations, onClose, onStep }: Props) {
   const heading = useRef<HTMLHeadingElement>(null)
+  const excerpt = useRef<HTMLQuoteElement>(null)
   const position = citations.findIndex((item) => item.citation_index === citation.citation_index)
   const multiple = citations.length > 1
   useEffect(() => { heading.current?.focus() }, [citation])
+  useEffect(() => {
+    const quote = excerpt.current
+    const preference = window.matchMedia('(prefers-reduced-motion: reduce)')
+    if (!animateEntry || !quote || preference.matches || document.hidden) return
+
+    let animation: Animation | undefined
+    let started = false
+    const stop = () => animation?.cancel()
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) stop()
+      else if (!started && !document.hidden && !preference.matches) {
+        started = true
+        animation = quote.animate(
+          [{ transform: 'translateY(6px)' }, { transform: 'translateY(0)' }],
+          { duration: 200, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' },
+        )
+      }
+    })
+    const stopWhenHidden = () => { if (document.hidden) stop() }
+    const stopForReducedMotion = () => { if (preference.matches) stop() }
+
+    observer.observe(quote)
+    document.addEventListener('visibilitychange', stopWhenHidden)
+    preference.addEventListener('change', stopForReducedMotion)
+    return () => {
+      stop()
+      observer.disconnect()
+      document.removeEventListener('visibilitychange', stopWhenHidden)
+      preference.removeEventListener('change', stopForReducedMotion)
+    }
+  }, [animateEntry, citation])
   return (
     <aside
       aria-label="Recorded evidence"
@@ -58,8 +91,8 @@ export function DemoEvidence({ citation, citations, onClose, onStep }: Props) {
           <h3 className="text-lg font-semibold tracking-tight">{citation.citation_label}</h3>
           <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{citation.location_label}</p>
         </div>
-        <blockquote className="border-l-2 border-brand pl-4">
-          <QuoteHighlight chunkText={citation.quoted_text} quotedText={citation.quoted_text} />
+        <blockquote className="border-l-2 border-brand pl-4" ref={excerpt}>
+          <QuoteHighlight autoScroll={false} chunkText={citation.quoted_text} quotedText={citation.quoted_text} />
         </blockquote>
         <p className="text-sm leading-relaxed text-muted-foreground">Exact excerpt saved with this evaluation answer. The live workspace also provides surrounding passages and the original filing link.</p>
         <dl className="border-t pt-3 text-xs">
