@@ -26,9 +26,9 @@ export function LogoMark({ className }: { className?: string }) {
 export function Logo({ className }: { className?: string }) {
   return (
     <span className={cn('inline-flex items-center gap-2', className)}>
-      <LogoMark className="size-5 text-brand" />
-      <span className="font-heading text-[1rem] font-bold tracking-tight sm:text-lg">
-        SEC Document Copilot
+      <LogoMark className="size-5" />
+      <span className="font-display text-[0.9375rem] font-medium tracking-tight">
+        Document Copilot
       </span>
     </span>
   )

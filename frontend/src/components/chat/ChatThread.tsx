@@ -32,10 +32,8 @@ import {
 } from '@/components/chat/chat-errors'
 import {
   messageApproval,
-  messageCitations,
   messageErrorCode,
   messageId,
-  messageRoute,
   messageStages,
   messageText,
 } from '@/components/chat/message-format'
@@ -126,9 +124,8 @@ export function ChatThread({ threadId, hasTitle, onThreadChanged }: ChatThreadPr
   /** Closing the rail returns focus to the chip that opened it. */
   const closeEvidence = useCallback(() => {
     setSelected(null)
-    const chip = lastChipRef.current
+    lastChipRef.current?.focus()
     lastChipRef.current = null
-    requestAnimationFrame(() => chip?.focus())
   }, [])
 
   const selectCitation = useCallback(
@@ -138,13 +135,6 @@ export function ChatThread({ threadId, hasTitle, onThreadChanged }: ChatThreadPr
     },
     [],
   )
-
-  const selectedMessage = selected
-    ? messages.find((message) => messageId(message) === selected.messageId)
-    : undefined
-  const selectedCitationIndexes = selectedMessage
-    ? messageCitations(selectedMessage).map((citation) => citation.citation_index)
-    : []
 
   const lastMessage = messages.at(-1)
   // Turn failures render beside the turn that failed; only transport and history
@@ -166,10 +156,10 @@ export function ChatThread({ threadId, hasTitle, onThreadChanged }: ChatThreadPr
   }
 
   return (
-    <div className="flex min-h-0 min-w-0 flex-1">
+    <div className="flex min-h-0 flex-1">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <Conversation>
-          <ConversationContent className="mx-auto w-full max-w-3xl px-5 py-8 sm:px-8">
+          <ConversationContent className="mx-auto w-full max-w-3xl px-4 py-6">
             {loadingHistory ? (
               <div aria-label="Loading messages" className="space-y-6" role="status">
                 <Skeleton className="ml-auto h-9 w-2/5 rounded-xl" />
@@ -193,7 +183,7 @@ export function ChatThread({ threadId, hasTitle, onThreadChanged }: ChatThreadPr
                   if (message.role !== 'assistant') {
                     return (
                       <div className="flex justify-end" key={messageId(message)}>
-                        <div className="max-w-[85%] rounded-lg border bg-selection px-4 py-3 text-base whitespace-pre-wrap text-foreground [overflow-wrap:anywhere]">
+                        <div className="max-w-[75%] whitespace-pre-wrap [overflow-wrap:anywhere] rounded-xl bg-primary px-3.5 py-2.5 text-primary-foreground">
                           {messageText(message)}
                         </div>
                       </div>
@@ -251,12 +241,7 @@ export function ChatThread({ threadId, hasTitle, onThreadChanged }: ChatThreadPr
                   )
                 })}
 
-                {busy ? (
-                  <RunStatus
-                    route={lastMessage?.role === 'assistant' ? messageRoute(lastMessage) : null}
-                    stages={stages}
-                  />
-                ) : null}
+                {busy ? <RunStatus stages={stages} /> : null}
 
                 {activeError ? (
                   <ErrorNotice
@@ -311,16 +296,7 @@ export function ChatThread({ threadId, hasTitle, onThreadChanged }: ChatThreadPr
         </div>
       </div>
 
-      {selected ? (
-        <EvidencePanel
-          citationIndexes={selectedCitationIndexes}
-          onClose={closeEvidence}
-          onNavigate={(citationIndex) =>
-            setSelected((current) => (current ? { ...current, citationIndex } : current))
-          }
-          selection={selected}
-        />
-      ) : null}
+      {selected ? <EvidencePanel onClose={closeEvidence} selection={selected} /> : null}
     </div>
   )
 }

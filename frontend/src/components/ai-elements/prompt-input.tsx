@@ -39,7 +39,7 @@ export function PromptInputTextarea({
   return (
     <Textarea
       className={cn(
-        'max-h-48 min-h-0 resize-none border-0 bg-transparent px-3.5 py-3 shadow-none focus-visible:border-0 focus-visible:ring-0',
+        'max-h-48 min-h-0 resize-none border-0 bg-transparent px-3.5 py-3 shadow-none focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent',
         className,
       )}
       onKeyDown={handleKeyDown}

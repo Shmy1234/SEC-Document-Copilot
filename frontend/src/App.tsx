@@ -1,6 +1,7 @@
 import { Suspense, lazy } from 'react'
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 
+import { ThemeProvider } from '@/app/ThemeProvider'
 import { AuthProvider } from '@/auth/AuthProvider'
 import { useAuth } from '@/auth/auth-context'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -19,12 +20,12 @@ function ProtectedRoute() {
   if (loading) {
     return (
       <div aria-label="Loading workspace" className="flex h-svh" role="status">
-        <div className="hidden w-64 shrink-0 space-y-2 border-r bg-sidebar p-3 md:block">
+        <div className="w-64 shrink-0 space-y-2 border-r bg-sidebar p-3">
           <Skeleton className="h-8 w-full" />
           <Skeleton className="h-8 w-full" />
         </div>
-        <div className="min-w-0 flex-1 p-6">
-          <Skeleton className="h-4 w-48 max-w-full" />
+        <div className="flex-1 p-6">
+          <Skeleton className="h-4 w-48" />
         </div>
       </div>
     )
@@ -40,9 +41,10 @@ function ProtectedRoute() {
 function App() {
   return (
     <BrowserRouter>
-      <TooltipProvider>
-        <AuthProvider>
-          <Routes>
+      <ThemeProvider>
+        <TooltipProvider>
+          <AuthProvider>
+            <Routes>
               <Route
                 element={
                   <Suspense fallback={<div className="min-h-svh bg-background" />}>
@@ -58,9 +60,10 @@ function App() {
                 <Route element={<ChatPage />} path="/app/chats/:threadId" />
               </Route>
               <Route element={<Navigate replace to="/" />} path="*" />
-          </Routes>
-        </AuthProvider>
-      </TooltipProvider>
+            </Routes>
+          </AuthProvider>
+        </TooltipProvider>
+      </ThemeProvider>
     </BrowserRouter>
   )
 }

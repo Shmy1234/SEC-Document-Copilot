@@ -1,3 +1,5 @@
+import { motion, useReducedMotion } from 'motion/react'
+
 import { Eyebrow } from '@/components/home/evidence-parts'
 
 const ITEMS = [
@@ -16,16 +18,25 @@ const ITEMS = [
 ]
 
 export function QuietBand() {
+  const reducedMotion = useReducedMotion()
+
   return (
-    <section className="border-y border-border bg-card/50">
+    <section className="border-y border-border">
       <div className="mx-auto grid max-w-7xl divide-y divide-border md:grid-cols-3 md:divide-x md:divide-y-0">
-        {ITEMS.map((item) => (
-          <div className="px-8 py-10" key={item.label}>
+        {ITEMS.map((item, index) => (
+          <motion.div
+            className="px-8 py-10"
+            initial={reducedMotion ? false : { opacity: 0, y: 12 }}
+            key={item.label}
+            transition={{ delay: index * 0.08, duration: 0.5 }}
+            viewport={{ once: true, margin: '-15%' }}
+            whileInView={{ opacity: 1, y: 0 }}
+          >
             <Eyebrow className="block">{item.label}</Eyebrow>
             <p className="mt-3 text-[0.9375rem] leading-relaxed text-muted-foreground">
               {item.body}
             </p>
-          </div>
+          </motion.div>
         ))}
       </div>
     </section>

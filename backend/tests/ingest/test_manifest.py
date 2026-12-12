@@ -1,6 +1,5 @@
 from datetime import date
 from hashlib import sha256
-from pathlib import Path
 
 import pytest
 
@@ -63,7 +62,7 @@ def test_load_manifest_rejects_missing_markdown_file(tmp_path):
     try:
         load_manifest(root)
     except FileNotFoundError as exc:
-        assert str(Path("2025/aapl.md")) in str(exc)
+        assert "2025/aapl.md" in str(exc)
     else:
         raise AssertionError("expected FileNotFoundError")
 
