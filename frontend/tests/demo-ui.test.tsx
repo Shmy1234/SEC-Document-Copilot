@@ -9,6 +9,8 @@ vi.hoisted(() => {
 })
 
 import { stepCitation } from '@/components/chat/citation-nav'
+import type { RecordedCase } from '@/demo/DemoAnswer'
+import { simulatedCases, replayCases } from '@/demo/replay-cases'
 import { DemoAnswer } from '@/demo/DemoAnswer'
 import { DemoEvidence } from '@/demo/DemoEvidence'
 import { DemoResults } from '@/demo/DemoResults'
@@ -18,7 +20,7 @@ import results from '@/demo/results.json'
 const [margin, risk, missing, blocked] = recordings.cases
 const ignore = () => {}
 
-function renderAnswer(scenario: (typeof recordings.cases)[number], phase: 'ready' | 'playing' | 'paused' | 'done') {
+function renderAnswer(scenario: RecordedCase, phase: 'ready' | 'playing' | 'paused' | 'done') {
   return renderToStaticMarkup(
     <DemoAnswer onReplay={ignore} onStep={ignore} onReset={ignore} onSelect={ignore} phase={phase} scenario={scenario} selected={null} />,
   )
@@ -86,4 +88,32 @@ it('steps citation identifiers in display order and clamps at the endpoints', ()
   expect(stepCitation([3, 9], 9, -1)).toBe(3)
   expect(stepCitation([3, 9], 9, 1)).toBe(9)
   expect(stepCitation([], 3, 1)).toBeNull()
+})
+
+it.each(simulatedCases)('labels $id as simulated in both question and result states', (scenario) => {
+  expect(renderAnswer(scenario, 'ready')).toContain('simulated replay')
+  const html = renderAnswer(scenario, 'done')
+  expect(html).toContain('simulated replay')
+  expect(html).toContain('Simulated answer')
+  expect(html).not.toContain('No supporting evidence')
+  expect(html).not.toContain('Citations from the recorded run')
+  if (scenario.route === 'deep_rag') {
+    expect(html).toContain('Router path: Deep research')
+    expect(html.match(/<li>/g)).toHaveLength(3)
+    expect(scenario.citations?.map(({ quoted_text }) => quoted_text)).toEqual([
+      margin.citations?.[0].quoted_text, risk.citations?.[0].quoted_text,
+    ])
+    expect(scenario.citations?.map(({ citation_index }) => citation_index)).toEqual([0, 1])
+  } else {
+    expect(html).toContain('No filing search needed')
+    expect(html).not.toContain('Show passage')
+  }
+})
+
+it('keeps every evaluated case intact alongside the simulated routes', () => {
+  for (const scenario of recordings.cases) {
+    expect(replayCases.find(({ id }) => id === scenario.id)).toEqual(scenario)
+  }
+  expect(new Set(replayCases.map(({ id }) => id)).size).toBe(7)
+  expect(new Set(replayCases.map(({ route }) => route)).size).toBe(4)
 })
