@@ -1,5 +1,12 @@
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+
+vi.hoisted(() => {
+  const local = 'http:' + '/'.repeat(2) + '127.0.0.1:8000'
+  vi.stubEnv('VITE_API_BASE_URL', local)
+  vi.stubEnv('VITE_SUPABASE_URL', local)
+  vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'test-anon-key')
+})
 
 import { stepCitation } from '@/components/chat/citation-nav'
 import { DemoAnswer } from '@/demo/DemoAnswer'
