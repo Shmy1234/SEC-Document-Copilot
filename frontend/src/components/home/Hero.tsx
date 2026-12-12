@@ -2,7 +2,6 @@ import { motion, useReducedMotion } from 'motion/react'
 import { useState } from 'react'
 
 import { Logo } from '@/components/brand/Logo'
-import { ThemeToggle } from '@/components/common/ThemeToggle'
 import { Cite, Eyebrow } from '@/components/home/evidence-parts'
 import { StartLink } from '@/components/home/StartLink'
 import { buttonVariants } from '@/components/ui/button'
@@ -132,7 +131,6 @@ export function Hero() {
       <div className="flex items-center justify-between">
         <Logo />
         <div className="flex items-center gap-1">
-          <ThemeToggle />
           <StartLink size="sm" variant="ghost">Sign in</StartLink>
         </div>
       </div>

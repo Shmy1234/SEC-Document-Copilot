@@ -3,7 +3,6 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 
 import { useAuth } from '@/auth/auth-context'
 import { Logo } from '@/components/brand/Logo'
-import { ThemeToggle } from '@/components/common/ThemeToggle'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -52,7 +51,6 @@ export function AuthPage({ mode }: { mode: 'sign-in' | 'sign-up' }) {
             <a className="inline-flex min-h-11 items-center rounded-sm px-2 text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2" href="/demo">
               Recorded demo
             </a>
-            <ThemeToggle />
           </div>
         </div>
       </header>

@@ -81,7 +81,7 @@ export function DemoAnswer({ controlsRef, scenario, phase, selected, onReplay, o
                 {scenario.citations.map((citation) => (
                   <Button
                     aria-pressed={selected === citation.citation_index}
-                    className="h-auto min-h-11 max-w-full justify-start gap-2 border-input px-3 py-2 text-left whitespace-normal aria-pressed:border-brand aria-pressed:bg-brand-subtle dark:aria-pressed:border-brand dark:aria-pressed:bg-brand-subtle"
+                    className="h-auto min-h-11 max-w-full justify-start gap-2 border-input px-3 py-2 text-left whitespace-normal aria-pressed:border-brand aria-pressed:bg-brand-subtle"
                     key={citation.citation_index}
                     onClick={(event) => onSelect(citation, event.currentTarget, event.detail > 0)}
                     variant="outline"

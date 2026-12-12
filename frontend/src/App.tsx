@@ -1,7 +1,6 @@
 import { Suspense, lazy } from 'react'
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 
-import { ThemeProvider } from '@/app/ThemeProvider'
 import { AuthProvider } from '@/auth/AuthProvider'
 import { useAuth } from '@/auth/auth-context'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -41,10 +40,9 @@ function ProtectedRoute() {
 function App() {
   return (
     <BrowserRouter>
-      <ThemeProvider>
-        <TooltipProvider>
-          <AuthProvider>
-            <Routes>
+      <TooltipProvider>
+        <AuthProvider>
+          <Routes>
               <Route
                 element={
                   <Suspense fallback={<div className="min-h-svh bg-background" />}>
@@ -60,10 +58,9 @@ function App() {
                 <Route element={<ChatPage />} path="/app/chats/:threadId" />
               </Route>
               <Route element={<Navigate replace to="/" />} path="*" />
-            </Routes>
-          </AuthProvider>
-        </TooltipProvider>
-      </ThemeProvider>
+          </Routes>
+        </AuthProvider>
+      </TooltipProvider>
     </BrowserRouter>
   )
 }

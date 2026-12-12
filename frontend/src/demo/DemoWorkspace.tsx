@@ -3,7 +3,6 @@ import { ArrowRight, ArrowUpRight, LibraryBig } from 'lucide-react'
 
 import { stepCitation } from '@/components/chat/citation-nav'
 import { Logo } from '@/components/brand/Logo'
-import { ThemeToggle } from '@/components/common/ThemeToggle'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { DemoAnswer } from './DemoAnswer'
 import { DemoEvidence, type RecordedCitation } from './DemoEvidence'
@@ -65,7 +64,6 @@ export function DemoWorkspace() {
             <span className="inline-flex items-center gap-1.5 rounded-md bg-brand-subtle px-2.5 py-1 text-xs font-medium text-foreground">
               <span aria-hidden className="size-1.5 rounded-full bg-brand" /> Recorded demo
             </span>
-            <ThemeToggle />
           </div>
         </div>
       </header>
