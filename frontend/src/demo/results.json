@@ -1,0 +1,30 @@
+{
+  "sources": {
+    "answers": "backend/evals/results/answer_runs/run1-3.json",
+    "retrieval": "backend/evals/results/retrieval.json"
+  },
+  "accuracy": {
+    "mean": "67.7",
+    "runs": [
+      "65",
+      "69",
+      "69"
+    ],
+    "questions": 100
+  },
+  "retrieval": {
+    "queries": 74,
+    "hit1": [
+      "40.5",
+      "60.8"
+    ],
+    "hit5": [
+      "55.4",
+      "73.0"
+    ],
+    "p50_ms": [
+      751,
+      1851
+    ]
+  }
+}

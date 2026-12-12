@@ -8,6 +8,8 @@ import { useIsMobile } from '@/hooks/use-mobile'
 import { DemoAnswer } from './DemoAnswer'
 import { DemoEvidence, type RecordedCitation } from './DemoEvidence'
 import { DemoEvidenceDialog } from './DemoEvidenceDialog'
+import { DemoResults } from './DemoResults'
+import { useReplayPlayback } from './use-replay-playback'
 import recordings from './recordings.json'
 
 function scenarioFromUrl() {
@@ -17,32 +19,28 @@ function scenarioFromUrl() {
 
 export function DemoWorkspace() {
   const [scenario, setScenario] = useState(scenarioFromUrl)
-  const [phase, setPhase] = useState<'ready' | 'playing' | 'done'>('ready')
-  const [selected, setSelected] = useState<RecordedCitation | null>(null)
+  const [selection, setSelection] = useState<{ citation: RecordedCitation; animate: boolean } | null>(null)
   const lastChip = useRef<HTMLButtonElement | null>(null)
   const compact = useIsMobile()
+  const { controls, phase, toggle, step, reset } = useReplayPlayback()
+  const selected = selection?.citation
   const citations: RecordedCitation[] = 'citations' in scenario ? scenario.citations ?? [] : []
 
   useEffect(() => {
     const navigate = () => {
       setScenario(scenarioFromUrl())
-      setPhase('ready')
-      setSelected(null)
+      reset()
+      setSelection(null)
       lastChip.current = null
     }
     window.addEventListener('popstate', navigate)
     return () => window.removeEventListener('popstate', navigate)
-  }, [])
-  useEffect(() => {
-    if (phase !== 'playing') return
-    const timer = window.setTimeout(() => setPhase('done'), 900)
-    return () => window.clearTimeout(timer)
-  }, [phase])
+  }, [reset])
 
   function closeEvidence() {
     const chip = lastChip.current
     lastChip.current = null
-    setSelected(null)
+    setSelection(null)
     requestAnimationFrame(() => chip?.focus())
   }
 
@@ -50,8 +48,12 @@ export function DemoWorkspace() {
     if (!selected) return
     const next = stepCitation(citations.map((item) => item.citation_index), selected.citation_index, direction)
     const citation = citations.find((item) => item.citation_index === next)
-    if (citation) setSelected(citation)
+    if (citation && citation !== selected) setSelection({ citation, animate: false })
   }
+
+  const evidence = selection && (
+    <DemoEvidence animateEntry={selection.animate} citation={selection.citation} citations={citations} onClose={closeEvidence} onStep={stepEvidence} />
+  )
 
   return (
     <div className="min-h-svh bg-background text-foreground">
@@ -79,7 +81,7 @@ export function DemoWorkspace() {
               {recordings.cases.map((item) => (
                 <a
                   aria-current={item.id === scenario.id ? 'page' : undefined}
-                  className="group relative flex min-h-15 items-center justify-between gap-1 rounded-md border border-transparent border-l-2 px-3 py-2.5 outline-none transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 aria-[current=page]:border-l-primary aria-[current=page]:bg-selection"
+                  className="group relative flex min-h-15 items-center justify-between gap-1 rounded-md border border-transparent border-l-2 px-3 py-2.5 transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 aria-[current=page]:border-l-primary aria-[current=page]:bg-selection"
                   href={'/demo?case=' + item.id}
                   key={item.id}
                   onClick={(event) => {
@@ -88,8 +90,8 @@ export function DemoWorkspace() {
                     if (item.id === scenario.id) return
                     history.pushState(null, '', '/demo?case=' + item.id)
                     setScenario(item)
-                    setPhase('ready')
-                    setSelected(null)
+                    reset()
+                    setSelection(null)
                     lastChip.current = null
                   }}
                 >
@@ -104,19 +106,16 @@ export function DemoWorkspace() {
           </nav>
           <div className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(20rem,0.82fr)]">
             <DemoAnswer
-              onReplay={() => { setSelected(null); setPhase('playing') }}
-              onSelect={(citation, chip) => { lastChip.current = chip; setSelected(citation) }}
+              controlsRef={controls}
+              onReplay={() => { setSelection(null); toggle() }}
+              onReset={() => { setSelection(null); reset() }}
+              onSelect={(citation, chip, animate) => { lastChip.current = chip; setSelection({ citation, animate }) }}
+              onStep={step}
               phase={phase}
               scenario={scenario}
               selected={selected?.citation_index ?? null}
             />
-            {selected && compact ? (
-              <DemoEvidenceDialog onClose={closeEvidence}>
-                <DemoEvidence citation={selected} citations={citations} onClose={closeEvidence} onStep={stepEvidence} />
-              </DemoEvidenceDialog>
-            ) : selected ? (
-              <DemoEvidence citation={selected} citations={citations} onClose={closeEvidence} onStep={stepEvidence} />
-            ) : (
+            {evidence ? compact ? <DemoEvidenceDialog onClose={closeEvidence}>{evidence}</DemoEvidenceDialog> : evidence : (
               <div className="hidden rounded-lg border border-dashed bg-paper/60 px-6 py-7 text-paper-foreground xl:block">
                 <p className="text-sm font-semibold">Evidence</p>
                 <p className="mt-2 max-w-xs text-sm leading-relaxed text-muted-foreground">
@@ -126,6 +125,7 @@ export function DemoWorkspace() {
             )}
           </div>
         </div>
+        <DemoResults />
         <footer className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t pt-4 text-sm text-muted-foreground">
           <p>Source: evaluation run 1. Playback timing is simulated.</p>
           <a className="inline-flex min-h-9 items-center gap-1.5 rounded-sm underline underline-offset-4 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2" href="https://github.com/Shmy1234/SEC-Document-Copilot">Code, architecture & live setup <ArrowUpRight aria-hidden className="size-3.5" /></a>

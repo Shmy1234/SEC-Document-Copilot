@@ -16,9 +16,10 @@ node scripts/demo.mjs
 
 This seeds four scenarios from a checked-in evaluation recording, installs frontend dependencies if needed, and asks Vite to open **http://127.0.0.1:5173/demo** (or the next available port). Stop with Ctrl+C. The command requires network access only if dependencies need installing.
 
-1. Choose **Financial lookup** and click **Replay answer**.
+1. Choose **Financial lookup** and click **Replay answer**. **Pause**, **Step** and **Reset** control the simulated playback. The result shows the router path the recorded turn took.
 2. Select **Show passage** to inspect the exact recorded citation.
 3. Try **Missing evidence** and **Grounding failure** to see how the system declines unsupported answers.
+4. Below the replay, **Measured results** shows the evaluation numbers from the table under [Results you can reproduce](#results-you-can-reproduce), generated from the same reports.
 
 The demo needs no account, database, or API keys. Answers and excerpts are recorded outputs from `backend/evals/results/answer_runs/run1.json`; playback timing is simulated. It supports preset scenarios, rather than arbitrary questions. Share a scenario using its URL, such as `/demo?case=risk`.
 
@@ -113,7 +114,7 @@ node --test scripts/demo.test.mjs scripts/results.test.mjs
 
 Vitest runs the browser cases when it finds Chrome or Chromium. Set `CHROME_PATH` to select a browser and `AXE_PATH` to a local axe-core script to include WCAG A and AA rule checks. The chat browser cases use a local mock API. Set `CAPTURE_REPLAY=1` to refresh the screenshots.
 
-Regenerate the demo data with `node scripts/seed-demo.mjs`. [PROGRESS.md](PROGRESS.md) records the checks actually run and outstanding verification.
+Regenerate the demo data and its measured results with `node scripts/seed-demo.mjs`. [PROGRESS.md](PROGRESS.md) records the checks actually run and outstanding verification.
 
 ## Limits
 

@@ -1,5 +1,25 @@
 # PROGRESS
 
+## v4
+
+- The replay has pause, step and reset controls over its simulated 900 ms delay. Playback pauses when the controls leave view or the tab is hidden. Under reduced motion it shows the result at once. A pointer-opened excerpt settles over 200 ms. See [docs/design/motion.md](docs/design/motion.md).
+- Each replay result shows the recorded router path. The withheld notice says what the grounding check verifies.
+- A Measured results panel shows answer accuracy, retrieval hit@1 and hit@5, and retrieval p50 latency. `scripts/seed-demo.mjs` generates it with the same function as the README table, and a script test checks it.
+- Fixed the missing keyboard focus outline on replay scenario links.
+- Mobile decision: responsive web only, in [.plans/mobile-decision.md](.plans/mobile-decision.md). Walkthrough notes and script corrections are in [docs/video-notes.md](docs/video-notes.md). QA findings are in [docs/design/qa.md](docs/design/qa.md).
+
+## v4 verification (measured 2026-12-11)
+
+| Check | Result |
+| --- | --- |
+| Backend pytest through `backend/.venv` | 579 passed, 1 skipped |
+| Backend offline evaluation | All gates passed. Guardrail precision and recall 1.000 on 32 red-team cases, 0 false positives. Query analysis and cache safety accuracy 1.000 |
+| Frontend ESLint, TypeScript and Vite build | Passed |
+| Frontend Vitest with Chrome and axe-core | 41 passed in 6 files |
+| Node script tests | 9 passed, including README table and replay results parity |
+| Playwright with Chrome and axe-core | 202 checks: data parity with run1.json, zero overflow and zero violations at 1440, 375 and 320 px in both themes, keyboard, reduced motion, forced colors and 200% zoom |
+| `./verify --fast` | Docs, hygiene, frontend install, lint and tests passed. Backend steps need `uv`, which is not on PATH here, so pytest ran through the venv. Ruff ran through `backend/.venv/Scripts/ruff.exe` |
+
 ## v3 design
 
 - Filing-desk treatment: warm paper and deep navy tokens with teal and blue accents, serif type only for filing excerpts, and a system theme default with a manual light and dark toggle.

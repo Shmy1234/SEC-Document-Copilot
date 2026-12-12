@@ -148,9 +148,8 @@ describe.skipIf(!installed)('workspace in Chrome', () => {
     expect(await browser.evaluate('document.querySelector("h2").textContent')).toBe(scenario.question)
     await browser.evaluate('document.querySelector("section button").focus()')
     await browser.key('Enter')
-    await browser.ready('document.querySelector("[role=status]").textContent.includes("Replaying")')
-    expect(await browser.evaluate('document.activeElement.getAttribute("aria-disabled")')).toBe('true')
     await browser.ready('document.activeElement.textContent.includes("Replay again")')
+    expect(await browser.evaluate('document.querySelector("[role=status]").textContent')).not.toContain('Replaying')
     if (scenario.error) {
       await waitFor('[role="alert"]')
       expect(await browser.evaluate('document.querySelector("[role=alert]").textContent')).toContain('Answer withheld')
@@ -160,6 +159,39 @@ describe.skipIf(!installed)('workspace in Chrome', () => {
       if (!scenario.citations?.length) {
         expect(await browser.evaluate('document.querySelector("section").textContent')).toContain('No supporting evidence')
       }
+    }
+  }, timeout)
+
+  it('pauses, steps and resets the replay when motion is allowed', async () => {
+    const status = 'document.querySelector("[role=status]").textContent'
+    const play = 'document.querySelector("[aria-label=\\"Replay controls\\"] button")'
+    await browser.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] })
+    try {
+      await viewport(375)
+      await navigate('/demo?case=margin')
+      await waitFor('[aria-label="Replay controls"] button')
+      await browser.evaluate(play + '.focus()')
+      await browser.key('Enter')
+      await browser.ready(status + '.includes("Replaying recorded answer")')
+      expect(await browser.evaluate('document.activeElement.textContent')).toContain('Pause replay')
+      await browser.key('Enter')
+      await browser.ready(status + '.includes("Replay paused")')
+      expect(await browser.evaluate('document.activeElement.textContent')).toContain('Resume replay')
+      await new Promise((resolve) => setTimeout(resolve, 1200))
+      expect(await browser.evaluate(status)).toContain('Replay paused')
+      await click('[aria-label="Step to result"]')
+      await browser.ready(status + '.includes("Recorded answer ready")')
+      expect(await browser.evaluate('document.querySelector("section").textContent')).toContain(recordings.cases[0].answer)
+      expect(await browser.evaluate('document.querySelectorAll("section [aria-pressed]").length')).toBe(recordings.cases[0].citations.length)
+      expect(await browser.evaluate('document.querySelector("[aria-label=\\"Step to result\\"]").getAttribute("aria-disabled")')).toBe('true')
+      await click('[aria-label="Reset replay"]')
+      await browser.ready('document.querySelector("section").textContent.includes("Replay a saved research turn")')
+      expect(await browser.evaluate(play + '.textContent')).toContain('Replay answer')
+      expect(await browser.evaluate('document.querySelectorAll("section [aria-pressed]").length')).toBe(0)
+      await browser.evaluate(play + '.click()')
+      await browser.ready(status + '.includes("Recorded answer ready")')
+    } finally {
+      await browser.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] })
     }
   }, timeout)
 

@@ -1,6 +1,8 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 
+import { measureResults, readReports } from './results.mjs'
+
 const root = new URL('../', import.meta.url)
 const recording = 'backend/evals/results/answer_runs/run1.json'
 const selections = [
@@ -21,13 +23,18 @@ export function formatRecordings(rows) {
   return `${JSON.stringify({ recording, cases }, null, 2)}\n`
 }
 
+export function formatMeasured({ retrieval, reports }) {
+  const sources = { answers: 'backend/evals/results/answer_runs/run1-3.json', retrieval: 'backend/evals/results/retrieval.json' }
+  return `${JSON.stringify({ sources, ...measureResults(retrieval, reports) }, null, 2)}\n`
+}
+
 export function seedDemo() {
   const { rows } = JSON.parse(readFileSync(new URL(recording, root), 'utf8'))
-  const destination = new URL('frontend/src/demo/recordings.json', root)
-  writeFileSync(destination, formatRecordings(rows))
+  writeFileSync(new URL('frontend/src/demo/recordings.json', root), formatRecordings(rows))
+  writeFileSync(new URL('frontend/src/demo/results.json', root), formatMeasured(readReports()))
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   seedDemo()
-  console.log(`Seeded ${selections.length} recorded scenarios from ${recording}`)
+  console.log(`Seeded ${selections.length} recorded scenarios from ${recording} and the measured results`)
 }
