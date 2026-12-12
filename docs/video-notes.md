@@ -10,7 +10,7 @@ From a clean clone, with Node.js 22+:
 node scripts/demo.mjs
 ```
 
-This seeds the replay from the checked-in evaluation reports, installs frontend dependencies if needed, and opens http://127.0.0.1:5173/demo. It needs no account, database or API keys. Record at 1440 px wide. The dark theme matches the README capture.
+This seeds the replay from the checked-in evaluation reports, installs frontend dependencies if needed, and opens http://127.0.0.1:5173/demo. It needs no account, database or API keys. Record at 1440 px wide. The app ships one ivory and oxblood palette that matches the README capture.
 
 ## Click path
 
@@ -22,7 +22,7 @@ This seeds the replay from the checked-in evaluation reports, installs frontend 
 6. **Missing evidence** (`?case=missing`). The evaluated answer declines instead of guessing (C06).
 7. Scroll to **Measured results** for C06. This unchanged panel is generated strictly from checked-in evaluation reports through `scripts/results.mjs`. Simulated replay cases contribute no metrics.
 
-All four original evaluation recordings remain unchanged and took Quick search. Instant, Direct and Deep research are labeled scripted simulations, separate from the evaluation recordings and measured results. Live streaming, follow-up rewriting, plan approval and actual routed execution require Supabase and OpenAI ([live setup](guides/live-setup.md)). At 1440 px the library, answer and citation passage sit side by side; scroll as needed for the research steps and results.
+All four original evaluation recordings remain unchanged and took Quick search. Instant, Direct and Deep research are labeled scripted simulations, separate from the evaluation recordings and measured results. Live streaming, follow-up rewriting, plan approval and actual routed execution require Supabase and OpenAI ([live setup](guides/live-setup.md)). At 1440 px the replay history, answer and source passage sit side by side; scroll as needed for the research steps and results.
 
 ## Numbers to say on camera
 
