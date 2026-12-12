@@ -3,8 +3,6 @@
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/geist";
 
-@custom-variant dark (&:is(.dark *));
-
 :root {
   color-scheme: light;
   font-synthesis: none;
@@ -16,37 +14,37 @@
   --display: "Geist Variable", system-ui, sans-serif;
   --document: Georgia, Cambria, "Times New Roman", serif;
 
-  --background: #f6f4ee;
-  --foreground: #18263a;
-  --card: #fffdf8;
+  --background: #f5f0e7;
+  --foreground: #2e2621;
+  --card: #fffcf6;
   --card-foreground: var(--foreground);
   --popover: var(--card);
   --popover-foreground: var(--foreground);
-  --paper: #fdf8ed;
-  --paper-foreground: #223248;
-  --highlight: #d6ebe2;
-  --brand: #24786a;
+  --paper: #fbf5e9;
+  --paper-foreground: #352821;
+  --highlight: #f1ddae;
+  --brand: #773142;
   --brand-foreground: #ffffff;
-  --brand-subtle: #e2efe9;
-  --primary: #3157b7;
+  --brand-subtle: #f0e0de;
+  --primary: #702637;
   --primary-foreground: #ffffff;
-  --primary-hover: #284795;
-  --selection: #e5ebf9;
-  --secondary: #ebe8df;
+  --primary-hover: #541827;
+  --selection: #efe0da;
+  --secondary: #eae0d2;
   --secondary-foreground: var(--foreground);
-  --muted: #eeece5;
-  --muted-foreground: #526176;
-  --accent: #edf0f5;
+  --muted: #eee6da;
+  --muted-foreground: #62574c;
+  --accent: #f1e6da;
   --accent-foreground: var(--foreground);
-  --border: #d7d8d1;
-  --input: #778397;
+  --border: #d8c9b8;
+  --input: #8c7967;
   --ring: var(--primary);
-  --success: #176a4c;
-  --warning: #855213;
-  --info: #2854a7;
-  --destructive: #a52c39;
-  --radius: 0.5rem;
-  --sidebar: #eeece4;
+  --success: #356147;
+  --warning: #79511a;
+  --info: #4e5770;
+  --destructive: #962a37;
+  --radius: 0.375rem;
+  --sidebar: #eee5d7;
   --sidebar-foreground: var(--foreground);
   --sidebar-primary: var(--primary);
   --sidebar-primary-foreground: var(--primary-foreground);
@@ -56,36 +54,8 @@
   --sidebar-ring: var(--ring);
 }
 
-.dark {
-  color-scheme: dark;
-  --background: #101824;
-  --foreground: #f2f4f8;
-  --card: #162333;
-  --paper: #1e2d3d;
-  --paper-foreground: #edf2f7;
-  --highlight: #2b534e;
-  --brand: #83d2bd;
-  --brand-foreground: #112923;
-  --brand-subtle: #203c3b;
-  --primary: #a8beff;
-  --primary-foreground: #14254d;
-  --primary-hover: #c2d1ff;
-  --selection: #263853;
-  --secondary: #263648;
-  --muted: #243244;
-  --muted-foreground: #afbed0;
-  --accent: #28384a;
-  --border: #39495c;
-  --input: #8194ad;
-  --success: #84d4ae;
-  --warning: #efc081;
-  --info: #aac4ff;
-  --destructive: #ffabaf;
-  --sidebar: #131e2c;
-}
-
 @theme inline {
-  --font-heading: var(--font-sans);
+  --font-heading: var(--document);
   --font-sans: "Geist Variable", system-ui, sans-serif;
   --font-mono: var(--mono);
   --font-display: var(--display);
@@ -144,6 +114,10 @@ html:has(dialog[data-replay-evidence][open]) {
   * {
     @apply border-border outline-ring;
   }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 3px;
+  }
   body {
     @apply bg-background text-foreground text-sm;
     margin: 0;
@@ -163,7 +137,7 @@ html:has(dialog[data-replay-evidence][open]) {
 @layer components {
   /* Markdown answer body. Scoped so it can never leak into chrome. */
   .answer-prose {
-    @apply text-base leading-relaxed [overflow-wrap:anywhere];
+    @apply font-document text-[1.125rem] leading-[1.7] [overflow-wrap:anywhere];
   }
   .answer-prose > * + * {
     @apply mt-3;

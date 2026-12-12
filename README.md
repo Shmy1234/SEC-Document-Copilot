@@ -9,7 +9,7 @@ A speculative multi-path router combines hybrid retrieval and bounded research w
 
 [![Verify](https://github.com/Shmy1234/SEC-Document-Copilot/actions/workflows/verify.yml/badge.svg)](https://github.com/Shmy1234/SEC-Document-Copilot/actions/workflows/verify.yml)
 
-![Recorded Apple gross margin answer with the selected filing passage beside it in the dark desktop layout](docs/images/replay-desktop-dark.png)
+![Recorded Apple gross margin answer with the selected filing passage in the source pane beside it, with the replay history on the left](docs/images/replay-desktop-dark.png)
 
 ## Headline Performance & Verification Metrics
 
@@ -105,7 +105,7 @@ This seeds four original evaluation recordings plus labeled scripted router scen
 
 The demo needs no account, database, or API keys. Answers and excerpts are recorded outputs from `backend/evals/results/answer_runs/run1.json`; playback timing is simulated. It supports preset scenarios, rather than arbitrary questions. Share a scenario using its URL, such as `/demo?case=risk`.
 
-![Light mobile replay with the source passage open](docs/images/replay-mobile-light.png)
+<img alt="Mobile replay showing the recorded answer" src="docs/images/replay-mobile-answer.png" width="300"> <img alt="Mobile source passage sheet opened from a citation" src="docs/images/replay-mobile-light.png" width="300">
 
 ## Verification & Reproducibility
 

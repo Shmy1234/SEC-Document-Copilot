@@ -74,7 +74,7 @@ it('exposes named evidence shortcuts and keeps the evidence sticky at the deskto
   const html = renderToStaticMarkup(
     <DemoEvidence citation={first} citations={[first, { ...second, citation_index: 1 }]} onClose={ignore} onStep={ignore} />,
   )
-  expect(html).toContain('xl:sticky')
+  expect(html).toContain('lg:sticky')
   expect(html).toContain('aria-label="Recorded evidence"')
   expect(html).toContain('aria-keyshortcuts="["')
   expect(html).toContain('aria-keyshortcuts="]"')

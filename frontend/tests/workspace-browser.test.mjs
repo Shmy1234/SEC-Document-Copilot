@@ -19,7 +19,7 @@ if (!installed && (process.env.CHROME_PATH || process.env.CHROME_BIN)) {
 const capture = process.env.CAPTURE_REPLAY === '1'
 const axePath = process.env.AXE_PATH
 const timeout = 25_000
-const layouts = [[1280, 'dark'], [1280, 'light'], [375, 'dark'], [375, 'light']]
+const layouts = [1440, 1024, 768, 390]
 const [margin, risk] = recordings.cases
 const citations = [margin.citations[0], { ...risk.citations[0], citation_index: 1 }]
 const date = '2024-12-31T00:00:00Z'
@@ -136,10 +136,6 @@ describe.skipIf(!installed)('workspace in Chrome', () => {
     expect(issues, label).toEqual([])
   }
 
-  async function setTheme(theme) {
-    await browser.evaluate('localStorage.setItem("theme", ' + JSON.stringify(theme) + ')')
-  }
-
   it.each(recordings.cases)('renders the $id recording and announces its outcome', async (scenario) => {
     await viewport(375)
     await navigate('/demo?case=' + scenario.id)
@@ -195,9 +191,8 @@ describe.skipIf(!installed)('workspace in Chrome', () => {
     }
   }, timeout)
 
-  it.each(layouts)('opens recorded evidence at %i px in %s theme', async (width, theme) => {
+  it.each(layouts)('opens recorded evidence at %i px', async (width) => {
     await viewport(width)
-    await setTheme(theme)
     await navigate('/demo?case=margin')
     await waitFor('section button')
     await click('section button')
@@ -206,46 +201,40 @@ describe.skipIf(!installed)('workspace in Chrome', () => {
     const aside = 'aside[aria-label="Recorded evidence"]'
     await waitFor(aside)
     await browser.ready('document.activeElement.matches("aside h2")')
-    expect(await browser.evaluate('document.documentElement.classList.contains("dark")')).toBe(theme === 'dark')
-    if (width === 1280) {
-      expect(await browser.evaluate('document.querySelector("aside").parentElement.className')).toContain('xl:grid-cols-')
+    if (width >= 1024) {
       const sideBySide = await browser.evaluate('document.querySelector("aside").offsetLeft > document.querySelector("section").offsetLeft')
       expect(sideBySide).toBe(true)
     } else {
       expect(await browser.evaluate('Boolean(document.querySelector("dialog[data-replay-evidence]")?.open)')).toBe(true)
       expect(await browser.evaluate('document.querySelector("aside").textContent')).toContain('Back to answer')
     }
-    await audit('replay ' + width + ' ' + theme)
-    if (capture && width === 1280 && theme === 'dark') await browser.screenshot('replay-desktop-dark')
-    if (capture && width === 375 && theme === 'light') await browser.screenshot('replay-mobile-light', true)
+    await audit('replay ' + width)
+    if (capture && width === 1440) await browser.screenshot('replay-desktop-dark')
+    if (capture && width === 390) await browser.screenshot('replay-mobile-light', true)
     await browser.key('Escape')
     await browser.ready('document.activeElement.matches("section [aria-pressed=false]")')
-    expect(await browser.evaluate('document.querySelector("aside")')).toBeNull()
+    expect(await browser.evaluate('document.querySelector(' + JSON.stringify(aside) + ')')).toBeNull()
     expect(await browser.evaluate('document.querySelector("dialog[data-replay-evidence]")')).toBeNull()
   }, timeout)
 
-  it.each(layouts)('audits landing at %i px in %s theme and follows the replay link', async (width, theme) => {
+  it.each(layouts)('audits landing at %i px and follows the replay link', async (width) => {
     await viewport(width)
-    await setTheme(theme)
     await navigate('/')
     await waitFor('main h1')
-    await audit('landing ' + width + ' ' + theme)
-    await click('button[aria-label$=" theme"]')
-    await browser.ready('document.documentElement.classList.contains("dark") === ' + (theme === 'light'))
+    await audit('landing ' + width)
     await click('a[href="/demo"]')
     await waitFor('[aria-label="Demo scenarios"]')
     expect(await browser.evaluate('location.pathname')).toBe('/demo')
   }, timeout)
 
-  it.each(layouts)('steps citations and returns focus in chat at %i px in %s theme', async (width, theme) => {
+  it.each(layouts)('steps citations and returns focus in chat at %i px', async (width) => {
     await viewport(width)
-    await setTheme(theme)
     await navigate('/app/chats/populated')
     const chip = 'button[aria-pressed=false]'
     await waitFor(chip)
     const release = blockResponse('/source')
     await click(chip)
-    const panel = width === 375 ? '[role="dialog"]' : 'aside[aria-label="Evidence"]'
+    const panel = width < 1280 ? '[role="dialog"]' : 'aside[aria-label="Evidence"]'
     try {
       await waitFor(panel + ' [role=status][aria-label="Loading passage"]')
     } finally {
@@ -253,7 +242,7 @@ describe.skipIf(!installed)('workspace in Chrome', () => {
     }
     await waitFor(panel + ' blockquote')
     await browser.ready('document.activeElement.matches(' + JSON.stringify(panel + ' h2[tabindex="-1"]') + ')')
-    if (width === 1280) {
+    if (width >= 1280) {
       await browser.evaluate('document.querySelector("textarea").focus()')
       await browser.key(']')
       expect(await browser.evaluate('document.querySelector("blockquote").textContent')).toContain('Products gross margin')
@@ -264,23 +253,26 @@ describe.skipIf(!installed)('workspace in Chrome', () => {
     expect(await browser.evaluate('document.querySelector("[aria-label=\\"Next citation\\"]").disabled')).toBe(true)
     await browser.key('[')
     await browser.ready('document.querySelector("blockquote")?.textContent.includes("Products gross margin")')
-    await audit('chat ' + width + ' ' + theme)
+    await audit('chat ' + width)
     await browser.key('Escape')
     await browser.ready('document.activeElement === document.querySelector(' + JSON.stringify(chip) + ')')
     expect(await browser.evaluate('document.querySelector(' + JSON.stringify(panel) + ')')).toBeNull()
   }, timeout)
 
-  it('honors the system theme and persists a user override across routes', async () => {
-    await setTheme('system')
-    await browser.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] })
+  it('keeps the same reading palette across system preferences and routes', async () => {
+    const readPalette = 'getComputedStyle(document.body).backgroundColor'
     await navigate('/demo')
-    await waitFor('button[aria-label="Use dark theme"]')
-    await browser.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] })
-    await waitFor('button[aria-label="Use light theme"]')
-    await click('button[aria-label="Use light theme"]')
-    await navigate('/')
-    await waitFor('button[aria-label="Use dark theme"]')
-    expect(await browser.evaluate('localStorage.getItem("theme")')).toBe('light')
+    await waitFor('main h1')
+    const palette = await browser.evaluate(readPalette)
+    try {
+      await browser.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] })
+      await navigate('/')
+      await waitFor('main h1')
+      expect(await browser.evaluate(readPalette)).toBe(palette)
+      expect(await browser.evaluate('Boolean(document.querySelector("button[aria-label$=theme]"))')).toBe(false)
+    } finally {
+      await browser.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] })
+    }
   }, timeout)
 
   it('announces that the chat list is loading before prompting the reader to select a chat', async () => {
