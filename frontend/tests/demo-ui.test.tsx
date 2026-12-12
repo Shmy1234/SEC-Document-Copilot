@@ -4,7 +4,9 @@ import { describe, expect, it } from 'vitest'
 import { stepCitation } from '@/components/chat/citation-nav'
 import { DemoAnswer } from '@/demo/DemoAnswer'
 import { DemoEvidence } from '@/demo/DemoEvidence'
+import { DemoResults } from '@/demo/DemoResults'
 import recordings from '@/demo/recordings.json'
+import results from '@/demo/results.json'
 
 const [margin, risk, missing, blocked] = recordings.cases
 const ignore = () => {}
@@ -22,6 +24,14 @@ describe('recorded answer states', () => {
     expect(html).toContain('Show passage')
     expect(html).toContain('aria-pressed="false"')
     expect(html).toContain('Recorded answer ready')
+    expect(html).toContain('Router path: Quick search')
+  })
+
+  it('shows the measured results from the checked-in reports with their label', () => {
+    const html = renderToStaticMarkup(<DemoResults />)
+    expect(html).toContain(results.accuracy.mean + '%')
+    expect(html).toContain(results.retrieval.hit1[0] + '% → ' + results.retrieval.hit1[1] + '%')
+    expect(html).toContain('Historical evaluation snapshot')
   })
 
   it('makes the refusal and withheld answer distinct', () => {

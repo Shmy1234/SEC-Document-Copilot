@@ -3,6 +3,8 @@ import type { Ref } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { ErrorNotice } from '@/components/common/ErrorNotice'
+import { routeMeta } from '@/components/chat/route-meta'
+import { CHAT_ROUTES, type ChatRoute } from '@/lib/chat-api'
 import type { RecordedCitation } from './DemoEvidence'
 import { DemoTransport } from './DemoTransport'
 import type { ReplayPhase } from './use-replay-playback'
@@ -12,6 +14,7 @@ export type RecordedCase = {
   label: string
   scope: string
   question: string
+  route?: string
   answer?: string
   error?: string
   citations?: RecordedCitation[]
@@ -29,6 +32,7 @@ type Props = {
 }
 
 export function DemoAnswer({ controlsRef, scenario, phase, selected, onReplay, onReset, onStep, onSelect }: Props) {
+  const route = CHAT_ROUTES.includes(scenario.route as ChatRoute) ? routeMeta(scenario.route as ChatRoute) : null
   return (
     <section aria-label="Recorded conversation" className="min-w-0 rounded-lg border bg-card">
       <div className="border-b p-5 sm:px-7 sm:py-6">
@@ -49,9 +53,15 @@ export function DemoAnswer({ controlsRef, scenario, phase, selected, onReplay, o
           <p className="mt-2 text-sm text-muted-foreground">Playback timing is simulated. Step to show the recorded result now.</p>
         ) : (
           <div className="space-y-4">
+            {route ? (
+              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                <span className="inline-flex items-center gap-1.5 rounded-md border bg-muted px-2 py-0.5 font-medium"><route.icon aria-hidden className="size-3.5 text-brand" />Router path: {route.label}</span>
+                <span className="text-muted-foreground">{route.description}</span>
+              </p>
+            ) : null}
             <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Recorded answer</p>
             {scenario.error ? (
-              <ErrorNotice description="The recorded turn failed its grounding check. Its answer was withheld. Choose another scenario to inspect a supported answer." title="Answer withheld by grounding check" tone="withheld" />
+              <ErrorNotice description="The recorded turn failed its grounding check, so its answer was withheld. The check blocks an answer when a cited quote is not verbatim in the retrieved passage or the quotes do not support its claims and figures. The recording does not name the rule that fired. Choose another scenario to inspect a supported answer." title="Answer withheld by grounding check" tone="withheld" />
             ) : (
               <p className="whitespace-pre-wrap text-base leading-7">{scenario.answer}</p>
             )}
