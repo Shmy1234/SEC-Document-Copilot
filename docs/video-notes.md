@@ -14,14 +14,15 @@ This seeds the replay from the checked-in evaluation reports, installs frontend 
 
 ## Click path
 
-1. **Financial lookup** (`/demo?case=margin`). Click **Replay answer**. Playback waits 900 ms, which is simulated timing. **Step** shows the result at once, and **Reset** goes back to the question.
-2. Point at the **Router path: Quick search** badge above the answer (C05). It is the route recorded for this turn.
-3. Click **[1] AAPL 10-K 2024 · Show passage**. The evidence panel opens the exact recorded excerpt, its filing section and its source chunk id (C03: "every citation opens the source").
-4. **Grounding failure**. Replay it. The answer is withheld by the grounding check (C03: "the answer gets blocked"). The check rejects an answer whose cited quote is not verbatim in the retrieved passage, or whose quotes do not support its claims and figures ([validator.py](../backend/app/grounding/validator.py)). The recording does not name the rule that fired, so on camera say "blocked by the grounding check" rather than naming a specific mismatch.
-5. **Missing evidence**. The recorded answer declines instead of guessing (C06: "it says it doesn't know").
-6. Scroll to **Measured results** for C06. The panel is generated from the same reports and code as the README table.
+1. **Instant** (`/demo?case=instant`). Click **Step** to reveal **Router path: Instant** and the no-search reply. Point out the **simulated replay** label. **Direct** (`?case=direct`) shows product guidance with the same no-retrieval behavior. These are scripted examples of two distinct router paths (C05).
+2. **Financial lookup** (`?case=margin`). Click **Replay answer**. Playback waits 900 ms, which is simulated timing. **Step** shows the result at once; **Reset** returns to the question. Point at **Router path: Quick search**, which is recorded for this evaluated turn.
+3. Click **[1] AAPL 10-K 2024 · Show passage**. The evidence panel opens the exact recorded excerpt, filing section and source chunk id (C03).
+4. **Deep research** (`?case=deep`). Click **Step**. Show **Router path: Deep research**, the three research steps and the two-filing synthesis. Open the Apple citation, then the Microsoft citation (or use **Next citation**). This is a **simulated replay** of the research workflow using unchanged excerpts from the two evaluated answers. No searches, plan approval or model calls run during playback. Do not describe this synthesis as an evaluated answer or its playback delay as measured latency.
+5. **Grounding failure** (`?case=blocked`). Replay it. The evaluated answer is withheld by the grounding check (C03). The check rejects an answer whose cited quote is not verbatim in the retrieved passage, or whose quotes do not support its claims and figures ([validator.py](../backend/app/grounding/validator.py)). The recording does not name the rule that fired; say "blocked by the grounding check" on camera.
+6. **Missing evidence** (`?case=missing`). The evaluated answer declines instead of guessing (C06).
+7. Scroll to **Measured results** for C06. This unchanged panel is generated strictly from checked-in evaluation reports through `scripts/results.mjs`. Simulated replay cases contribute no metrics.
 
-All four recordings took the Quick search route. Streaming progress, follow-up rewriting, research-plan approval and the Instant, Direct and Deep research routes exist only in the live app, which needs Supabase and OpenAI ([live setup](guides/live-setup.md)). Show those from a live session or from the code, not from the replay.
+All four original evaluation recordings remain unchanged and took Quick search. Instant, Direct and Deep research are labeled scripted simulations, separate from the evaluation recordings and measured results. Live streaming, follow-up rewriting, plan approval and actual routed execution require Supabase and OpenAI ([live setup](guides/live-setup.md)). At 1440 px the library, answer and citation passage sit side by side; scroll as needed for the research steps and results.
 
 ## Numbers to say on camera
 

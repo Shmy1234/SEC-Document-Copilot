@@ -1,5 +1,13 @@
 # PROGRESS
 
+## v5 video replay
+
+- Added clearly labeled simulated replay cases for Instant, Direct and Deep research alongside the four unchanged evaluation recordings. Deep research shows three scripted synthesis steps and opens two existing filing excerpts with unique citation indices.
+- No-search routes explain that retrieval is unnecessary instead of showing a missing-evidence refusal. The original grounding failure and missing-evidence recordings remain intact.
+- Updated the 1440 px recording click path in `docs/video-notes.md`. The Measured results panel, generated JSON and `scripts/results.mjs` remain unchanged.
+- Verified frontend production build and ESLint, 45 Vitest tests in 6 files, 9 Node script tests including evaluation fixture and results parity, and docs, hygiene and diff guards against `origin/main`.
+- `./verify --fast` still cannot execute backend sync, format, lint or tests because `uv` is missing on PATH. Frontend checks use the installed pnpm and Node tools. No backend files changed.
+
 ## v4
 
 - The replay has pause, step and reset controls over its simulated 900 ms delay. Playback pauses when the controls leave view or the tab is hidden. Under reduced motion it shows the result at once. A pointer-opened excerpt settles over 200 ms. See [docs/design/motion.md](docs/design/motion.md).
