@@ -18,6 +18,12 @@
 
 ---
 
+## In short
+
+*AI financial document search.* I built an AI assistant for searching SEC filings and answering questions with links to the original evidence. I combined keyword and semantic search, added AI-based document reranking, and implemented quote validation against retrieved passages. In a benchmark of seventy-four search questions, reranking increased the rate of finding relevant evidence in the first result from forty-one to sixty-one percent.
+
+**Walkthrough video:** [watch the 2-minute captioned demo](docs/media/walkthrough.mp4). It has no voiceover; captions are burned in, and an [SRT copy](docs/media/walkthrough.srt) is alongside.
+
 ## What I'd point a reviewer to
 
 1. **Fail-closed grounding** (`backend/app/grounding/validator.py`): every cited quote must appear verbatim in a passage retrieved during that turn, every number in the answer must appear in the cited evidence, and figures must keep their original order. Otherwise the turn fails with a typed error instead of showing a polished guess.
