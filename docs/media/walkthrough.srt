@@ -1,79 +1,103 @@
 1
-00:00:00,000 --> 00:00:08,000
-I built an AI assistant to search SEC filings
-and answer with links to original evidence.
+00:00:00,000 --> 00:00:05,560
+There's a tiny detail in this table
+that could cost me six zeros.
 
 2
-00:00:08,000 --> 00:00:16,000
-I want to check a number against
-the filing before I use it in a research note.
+00:00:05,560 --> 00:00:09,600
+That's the number I need. What unit is it in?
 
 3
-00:00:16,000 --> 00:00:24,000
-I asked how Apple’s Services revenue
-changed between fiscal 2023 and 2024.
+00:00:09,600 --> 00:00:15,080
+I built SEC Document Copilot so
+I could check the source myself.
 
 4
-00:00:24,000 --> 00:00:32,000
-The assistant returns an answer
-with numbered links to its sources.
+00:00:15,080 --> 00:00:21,200
+Here's a recording of a question I
+asked about Apple's Services revenue.
 
 5
-00:00:32,000 --> 00:00:40,000
-I open the evidence panel and follow
-the citation to the Services row of the filing.
+00:00:21,200 --> 00:00:25,760
+How much did it change between fiscal 2023 and 2024?
 
 6
-00:00:40,000 --> 00:00:48,000
-I check the year above each column. The filing
-lists 96,169 for 2024 and 85,200 for 2023.
+00:00:25,760 --> 00:00:29,960
+The answer says it grew about thirteen percent.
 
 7
-00:00:48,000 --> 00:00:56,000
-Keyword and semantic search each
-return candidates that are merged.
+00:00:29,960 --> 00:00:35,680
+I can open the evidence next
+to the answer without losing my place.
 
 8
-00:00:56,000 --> 00:01:04,000
-An AI reranker reviews the merged results
-and tries to move the best evidence to the top.
+00:00:35,680 --> 00:00:41,480
+First I check that the citation
+actually points to the right filing.
 
 9
-00:01:04,000 --> 00:01:12,000
-This validator rule requires every quoted
-phrase to appear in the passage it cites.
+00:00:41,480 --> 00:00:46,040
+There it is. The amounts are in millions of dollars.
 
 10
-00:01:12,000 --> 00:01:20,000
-That catches a made-up quote, but cannot
-tell if a real table was read backwards.
+00:00:46,040 --> 00:00:51,360
+Now I can compare the Services
+row under the two fiscal years.
 
 11
-00:01:20,000 --> 00:01:28,000
-A correct quote can still be misread. Here
-I check the table against the answer.
+00:00:51,360 --> 00:00:57,440
+That's about 85 billion dollars
+growing to just over 96 billion.
 
 12
-00:01:28,000 --> 00:01:36,000
-The table reports millions of dollars.
-The answer rounds the figures to billions.
+00:00:57,440 --> 00:01:02,640
+The hard part is finding that little piece of a long filing.
 
 13
-00:01:36,000 --> 00:01:44,000
-Retrieval benchmark: 74 search questions,
-measuring whether the first result is relevant.
+00:01:02,640 --> 00:01:08,640
+I search for exact words and for
+passages with similar meaning.
 
 14
-00:01:44,000 --> 00:01:52,000
-With reranking, the first result held relevant
-evidence 61% of the time, up from 41%.
+00:01:08,640 --> 00:01:15,360
+I combine the lists, then have a model
+reorder the candidates for this question.
 
 15
-00:01:52,000 --> 00:02:00,000
-A hit means the top result contained relevant
-evidence. Answer accuracy needs a separate test.
+00:01:15,360 --> 00:01:22,440
+Before accepting a quote, I look
+for the exact text in the retrieved passage.
 
 16
-00:02:00,000 --> 00:02:08,000
-That small citation gives me a way
-to check the original numbers myself.
+00:01:22,440 --> 00:01:27,520
+If the text is missing, this check raises an error.
+
+17
+00:01:27,520 --> 00:01:31,640
+A genuine quote can still be the wrong answer.
+
+18
+00:01:31,640 --> 00:01:35,960
+So I measured one part of the problem separately.
+
+19
+00:01:35,960 --> 00:01:40,680
+How often was relevant evidence the very first result?
+
+20
+00:01:40,680 --> 00:01:46,840
+Reranking lifted the first-result
+hit rate from 41 to 61 percent.
+
+21
+00:01:46,840 --> 00:01:52,040
+That doesn't tell me how often the final answer was correct.
+
+22
+00:01:52,040 --> 00:01:55,240
+I still check the column headings.
+
+23
+00:01:55,240 --> 00:02:00,960
+And after looking at this table,
+I'm definitely checking the units.
