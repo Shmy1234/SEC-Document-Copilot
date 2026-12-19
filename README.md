@@ -22,7 +22,7 @@
 
 *AI financial document search.* I built an AI assistant for searching SEC filings and answering questions with links to the original evidence. I combined keyword and semantic search, added AI-based document reranking, and implemented quote validation against retrieved passages. In a benchmark of seventy-four search questions, reranking increased the rate of finding relevant evidence in the first result from forty-one to sixty-one percent.
 
-**Walkthrough video:** [watch the 2-minute captioned demo](docs/media/walkthrough.mp4). It has no voiceover; captions are burned in, and an [SRT copy](docs/media/walkthrough.srt) is alongside.
+**Walkthrough video:** [watch the two-minute demo](docs/media/walkthrough.mp4). It walks through the real app, the key code and the measured results, with music, sound effects and burned-in captions. An [SRT copy](docs/media/walkthrough.srt) and the [image credits](docs/media/walkthrough-credits.md) are alongside.
 
 ## What I'd point a reviewer to
 
